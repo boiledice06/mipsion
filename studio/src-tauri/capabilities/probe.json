@@ -1,0 +1,6 @@
+{
+  "identifier": "batch79-probe",
+  "description": "Allow the two local technical fixture commands in the probe window.",
+  "windows": ["probe"],
+  "permissions": ["allow-probe-status", "allow-probe-channel"]
+}
