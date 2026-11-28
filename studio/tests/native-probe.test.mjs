@@ -156,6 +156,7 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
       if (graphics.mode === 'webgl2') {
         assert.match(graphics.glVersion, /^WebGL 2/);
         assert.ok(graphics.acceleration);
+        if (graphics.renderer === 'Apple GPU') assert.equal(graphics.acceleration, 'unclassified');
       } else {
         assert.equal(graphics.reason, 'WebGL2 context unavailable');
       }

@@ -16,9 +16,10 @@ export type RenderResult = {
 function rendererInfo(gl: WebGL2RenderingContext) {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const renderer = String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER));
+  const reportsDevice = info !== null && /\b(nvidia|geforce|radeon|amd|intel|adreno|mali)\b/i.test(renderer);
   const acceleration: Acceleration = /swiftshader|llvmpipe|softpipe|lavapipe|software|warp|basic render/i.test(renderer)
     ? 'software reported'
-    : /\b(nvidia|geforce|radeon|amd|intel|apple|adreno|mali|apple gpu)\b/i.test(renderer)
+    : reportsDevice
       ? 'hardware reported'
       : 'unclassified';
   return { renderer, acceleration, glVersion: String(gl.getParameter(gl.VERSION)) };
