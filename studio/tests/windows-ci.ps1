@@ -9,11 +9,17 @@ $webview = Join-Path $runtime.FullName 'msedgewebview2.exe'
 if (-not (Test-Path -LiteralPath $webview -PathType Leaf)) { throw 'WebView2 executable is missing' }
 $env:MIPSION_PROBE_BINARY = (Resolve-Path 'src-tauri/target/release/mipsion-studio-probe.exe').Path
 $env:MIPSION_PROBE_NETWORK_MODE = 'Windows Firewall outbound deny for Studio and its WebView2 runtime'
+$env:MIPSION_PROBE_SOFTWARE_GL = '1'
 $env:MIPSION_PROBE_ARTIFACTS = Join-Path (Get-Location) 'probe-artifacts'
 New-Item -ItemType Directory -Force -Path $env:MIPSION_PROBE_ARTIFACTS | Out-Null
 
 $ruleGroup = "MIPSion Batch 79 $([guid]::NewGuid())"
-$nonLoopback = @('0.0.0.0-126.255.255.255', '128.0.0.0-255.255.255.255', '::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff')
+$nonLoopback = @(
+    '0.0.0.0-126.255.255.255',
+    '128.0.0.0-255.255.255.255',
+    '::2-::ffff:7eff:ffff',
+    '::ffff:8000:0-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'
+)
 try {
     $ruleNum = 0
     foreach ($program in @($env:MIPSION_PROBE_BINARY, $webview)) {
@@ -28,6 +34,7 @@ try {
     $rules | Select-Object DisplayName,Enabled,Action,Direction |
         ConvertTo-Json | Set-Content (Join-Path $env:MIPSION_PROBE_ARTIFACTS 'firewall.json')
     "Detected WebView2 Runtime $($runtime.Name)"
+    "Automation session $((Get-Process -Id $PID).SessionId)"
     npm run test:probe
     $result = $LASTEXITCODE
 } finally {

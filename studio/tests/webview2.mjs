@@ -13,7 +13,13 @@ export async function openWebView2(binary, artifacts, until) {
   const argumentsForWebView = [
     `--remote-debugging-port=${debugPort}`,
     '--remote-debugging-address=127.0.0.1',
+    '--disable-background-networking',
+    '--disable-quic',
+    '--enable-logging=stderr',
   ];
+  if (process.env.MIPSION_PROBE_SOFTWARE_GL === '1') {
+    argumentsForWebView.push('--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader');
+  }
   const child = spawn(binary, [], {
     env: {
       ...process.env,
@@ -21,9 +27,11 @@ export async function openWebView2(binary, artifacts, until) {
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: argumentsForWebView.join(' '),
     },
     windowsHide: false,
-    stdio: 'ignore',
+    stdio: ['ignore', 'ignore', 'pipe'],
   });
   const logs = [];
+  const nativeLog = [];
+  child.stderr.on('data', (chunk) => { nativeLog.push(String(chunk)); });
   const pending = new Map();
   let ws;
   let nextId = 0;
@@ -35,6 +43,7 @@ export async function openWebView2(binary, artifacts, until) {
     ws?.close();
     child.kill();
     await writeFile(path.join(artifacts, 'webview2-devtools.json'), JSON.stringify(logs, null, 2));
+    await writeFile(path.join(artifacts, 'webview2-process.log'), nativeLog.join(''));
   };
 
   try {
