@@ -121,7 +121,7 @@
       for (let index = 0; index < 3; index += 1) {
         const fixture = await mountFixtures(forceFallback, !forceFallback && index === 1);
         disposeActive = fixture.dispose;
-        if (!fixture.monaco.parsedObject || fixture.monaco.workerMessages < 1 ||
+        if (!fixture.monaco.mirroredModel || fixture.monaco.workerMessages < 1 ||
             fixture.monaco.workersStarted < 1 || fixture.monaco.violations.length !== 0) {
           throw new Error(`Monaco worker or CSP fixture failed: ${JSON.stringify(fixture.monaco)}`);
         }

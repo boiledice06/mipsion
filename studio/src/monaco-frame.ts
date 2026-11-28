@@ -1,6 +1,6 @@
-import * as monaco from 'monaco-editor';
-import jsonWorkerUrl from 'monaco-editor/language/json/json.worker.js?worker&url';
+import * as monaco from 'monaco-editor/editor/editor.api.js';
 import editorWorkerUrl from 'monaco-editor/editor/editor.worker.js?worker&url';
+import mirrorWorkerUrl from './monaco-mirror-worker.ts?worker&url';
 import type { FrameMessage } from './monaco-probe';
 import './monaco-frame.css';
 
@@ -18,6 +18,7 @@ async function runFixture(port: MessagePort) {
   let workerMessages = 0;
   let model: monaco.editor.ITextModel | undefined;
   let editor: monaco.editor.IStandaloneCodeEditor | undefined;
+  let mirror: monaco.editor.MonacoWebWorker<{ readModel(uri: string): string | null }> | undefined;
   const countMessage = () => { workerMessages += 1; };
   const recordViolation = (event: SecurityPolicyViolationEvent) => {
     violations.push(`${event.effectiveDirective} ${event.blockedURI}`);
@@ -25,20 +26,20 @@ async function runFixture(port: MessagePort) {
   document.addEventListener('securitypolicyviolation', recordViolation);
   const send = (message: FrameMessage) => port.postMessage(message);
 
-  globalThis.MonacoEnvironment = {
-    getWorker(_moduleId, label) {
-      const url = new URL(label === 'json' ? jsonWorkerUrl : editorWorkerUrl, window.location.href);
-      const worker = new Worker(url, { type: 'module', name: label });
-      workers.add(worker);
-      workerUrls.add(url.href);
-      worker.addEventListener('message', countMessage);
-      return worker;
-    },
-  };
+  function newWorker(source: string, name: string) {
+    const url = new URL(source, window.location.href);
+    const worker = new Worker(url, { type: 'module', name });
+    workers.add(worker);
+    workerUrls.add(url.href);
+    worker.addEventListener('message', countMessage);
+    return worker;
+  }
+  globalThis.MonacoEnvironment = { getWorker: (_moduleId, label) => newWorker(editorWorkerUrl, label) };
 
   function dispose() {
     editor?.dispose();
     model?.dispose();
+    mirror?.dispose();
     let workersTerminated = 0;
     for (const worker of workers) {
       worker.removeEventListener('message', countMessage);
@@ -60,11 +61,8 @@ async function runFixture(port: MessagePort) {
   try {
     const host = document.getElementById('editor');
     if (!host) throw new Error('Missing Monaco fixture container');
-    model = monaco.editor.createModel(
-      '{"batch79TechnicalFixture": true}',
-      'json',
-      monaco.Uri.parse('inmemory://batch79/probe.json'),
-    );
+    const fixture = '{"batch79TechnicalFixture": true}';
+    model = monaco.editor.createModel(fixture, 'plaintext', monaco.Uri.parse('inmemory://batch79/probe.json'));
     editor = monaco.editor.create(host, {
       model,
       readOnly: true,
@@ -75,16 +73,16 @@ async function runFixture(port: MessagePort) {
       scrollBeyondLastLine: false,
       ariaLabel: 'Batch 79 technical test JSON',
     });
-    const getJsonWorker = await monaco.json.getWorker();
-    const worker = await getJsonWorker(model.uri);
-    const parsed = await worker.parseJSONDocument(model.uri.toString());
+    mirror = monaco.editor.createWebWorker({ worker: newWorker(mirrorWorkerUrl, 'batch79-mirror') });
+    const proxy = await mirror.withSyncedResources([model.uri]);
+    const mirroredModel = await proxy.readModel(model.uri.toString()) === fixture;
     port.onmessage = ({ data }) => {
       if (data !== 'dispose') return;
       send({ type: 'disposed', result: dispose() });
       port.close();
     };
     send({ type: 'ready', result: {
-      parsedObject: parsed?.root?.type === 'object',
+      mirroredModel,
       workerMessages,
       workersStarted: workers.size,
       workerUrls: [...workerUrls],

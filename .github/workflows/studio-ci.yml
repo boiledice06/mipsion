@@ -30,7 +30,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb xauth iproute2
+          sudo apt-get install -y build-essential pkg-config libwebkit2gtk-4.1-dev libssl-dev libxdo-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb xauth iproute2 dbus-daemon
           pkg-config --modversion webkit2gtk-4.1 gtk+-3.0
       - name: Install pinned npm dependencies
         run: npm ci --engine-strict
@@ -50,7 +50,8 @@ jobs:
           RUSTUP_TOOLCHAIN: 1.91.0
       - name: Probe locked dependency tree
         run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
-      - name: Install native probe driver
+      - name: Install native Linux probe driver
+        if: runner.os == 'Linux'
         run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
       - name: Linux native WebKitGTK smoke in network namespace
         if: runner.os == 'Linux'

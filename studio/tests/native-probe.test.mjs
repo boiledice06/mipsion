@@ -4,17 +4,18 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
+import { openWebView2 } from './webview2.mjs';
 
 const artifacts = path.resolve(process.env.MIPSION_PROBE_ARTIFACTS ?? 'probe-artifacts');
 const endpoint = 'http://127.0.0.1:4444';
 
-async function request(route, body, method = body === undefined ? 'GET' : 'POST') {
+async function request(route, body, method = body === undefined ? 'GET' : 'POST', timeout = 30_000) {
   const res = await fetch(`${endpoint}${route}`, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(30_000),
-  });
+    signal: AbortSignal.timeout(timeout),
+  }).catch((error) => { throw new Error(`${method} ${route}: ${error.message}`, { cause: error }); });
   const { value } = await res.json();
   if (!res.ok || value?.error) throw new Error(`${method} ${route}: ${value?.message ?? res.status}`);
   return value;
@@ -30,15 +31,7 @@ async function until(read, isReady, duration = 65_000) {
   throw new Error('Timed out waiting for the technical fixture');
 }
 
-test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
-  assert.ok(process.env.MIPSION_PROBE_BINARY, 'Set the absolute Release probe binary path');
-  assert.ok(process.env.MIPSION_PROBE_NETWORK_MODE, 'Record the process networking isolation');
-  await mkdir(artifacts, { recursive: true });
-  assert.equal(await fetch('http://127.0.0.1:1420', { signal: AbortSignal.timeout(500) }).then(
-    () => 'running',
-    () => 'unreachable',
-  ), 'unreachable', 'Vite must be stopped before the production WebView is started');
-
+async function openWebDriver(binary) {
   const args = ['--port', '4444', '--native-port', '4445'];
   if (process.env.MIPSION_PROBE_NATIVE_DRIVER) {
     args.push('--native-driver', process.env.MIPSION_PROBE_NATIVE_DRIVER);
@@ -53,22 +46,53 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
   driver.on('error', (error) => { driverLog += String(error); });
 
   let session;
+  async function close() {
+    if (session) await request(`/session/${session.sessionId}`, undefined, 'DELETE').catch(() => {});
+    driver.kill();
+    await writeFile(path.join(artifacts, 'driver.log'), driverLog);
+  }
   try {
     await until(() => request('/status').catch(() => null), (value) => value?.ready, 12_000);
     session = await request('/session', {
       capabilities: {
         alwaysMatch: {
           browserName: 'wry',
-          'tauri:options': { application: path.resolve(process.env.MIPSION_PROBE_BINARY) },
+          'tauri:options': { application: binary },
         },
       },
-    });
+    }, 'POST', 65_000);
     const route = `/session/${session.sessionId}`;
-    const execute = (script, args = []) => request(`${route}/execute/sync`, { script, args });
+    return {
+      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities },
+      execute: (script, args) => request(`${route}/execute/sync`, { script, args }),
+      screenshot: () => request(`${route}/screenshot`),
+      close,
+    };
+  } catch (error) {
+    await close();
+    throw error;
+  }
+}
+
+test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
+  assert.ok(process.env.MIPSION_PROBE_BINARY, 'Set the absolute Release probe binary path');
+  assert.ok(process.env.MIPSION_PROBE_NETWORK_MODE, 'Record the process networking isolation');
+  await mkdir(artifacts, { recursive: true });
+  assert.equal(await fetch('http://127.0.0.1:1420', { signal: AbortSignal.timeout(500) }).then(
+    () => 'running',
+    () => 'unreachable',
+  ), 'unreachable', 'Vite must be stopped before the production WebView is started');
+
+  const binary = path.resolve(process.env.MIPSION_PROBE_BINARY);
+  const browser = process.platform === 'win32'
+    ? await openWebView2(binary, artifacts, until)
+    : await openWebDriver(binary);
+  try {
+    const { execute } = browser;
     const read = (id) => execute('return document.querySelector(`[data-testid="${arguments[0]}"]`)?.textContent;', [id]);
     const click = (id) => execute('document.querySelector(`[data-testid="${arguments[0]}"]`).click();', [id]);
     const screenshot = async (name) => {
-      const base64 = await request(`${route}/screenshot`);
+      const base64 = await browser.screenshot();
       await writeFile(path.join(artifacts, `${name}.png`), Buffer.from(base64, 'base64'));
     };
     const write = (name, value) => writeFile(path.join(artifacts, `${name}.json`), JSON.stringify(value, null, 2));
@@ -77,7 +101,7 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
       architecture: process.arch,
       node: process.version,
       networkMode: process.env.MIPSION_PROBE_NETWORK_MODE,
-      capabilities: session.capabilities,
+      webView: browser.info,
     });
     const run = async (button, name) => {
       await click(button);
@@ -101,7 +125,7 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
       assert.deepEqual(value.unexpectedCspViolations, []);
       assert.equal(value.repetitions.length, 3);
       for (const repetition of value.repetitions) {
-        assert.equal(repetition.monaco.parsedObject, true);
+        assert.equal(repetition.monaco.mirroredModel, true);
         assert.ok(repetition.monaco.workerMessages > 0);
         const pageUrl = new URL(value.documentUrl);
         for (const source of repetition.monaco.workerUrls) {
@@ -145,8 +169,6 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
       assert.equal(value.glass.background, 'rgb(38, 53, 68)');
     });
   } finally {
-    if (session) await request(`/session/${session.sessionId}`, undefined, 'DELETE').catch(() => {});
-    driver.kill();
-    await writeFile(path.join(artifacts, 'driver.log'), driverLog);
+    await browser.close();
   }
 });

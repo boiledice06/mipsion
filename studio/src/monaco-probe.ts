@@ -1,5 +1,5 @@
 export type MonacoResult = {
-  parsedObject: boolean;
+  mirroredModel: boolean;
   workerMessages: number;
   workersStarted: number;
   workerUrls: string[];

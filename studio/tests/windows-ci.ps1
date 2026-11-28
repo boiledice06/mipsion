@@ -7,11 +7,6 @@ $runtime = Get-ChildItem -LiteralPath $runtimeRoot -Directory |
 if (-not $runtime) { throw 'WebView2 Runtime is missing' }
 $webview = Join-Path $runtime.FullName 'msedgewebview2.exe'
 if (-not (Test-Path -LiteralPath $webview -PathType Leaf)) { throw 'WebView2 executable is missing' }
-$driverRoot = Join-Path $env:RUNNER_TEMP 'mipsion-edge-driver'
-$zip = Join-Path $env:RUNNER_TEMP 'mipsion-edge-driver.zip'
-Invoke-WebRequest -Uri "https://msedgedriver.microsoft.com/$($runtime.Name)/edgedriver_win64.zip" -OutFile $zip
-Expand-Archive -LiteralPath $zip -DestinationPath $driverRoot
-$env:MIPSION_PROBE_NATIVE_DRIVER = Join-Path $driverRoot 'msedgedriver.exe'
 $env:MIPSION_PROBE_BINARY = (Resolve-Path 'src-tauri/target/release/mipsion-studio-probe.exe').Path
 $env:MIPSION_PROBE_NETWORK_MODE = 'Windows Firewall outbound deny for Studio and its WebView2 runtime'
 $env:MIPSION_PROBE_ARTIFACTS = Join-Path (Get-Location) 'probe-artifacts'
@@ -32,7 +27,7 @@ try {
     }
     $rules | Select-Object DisplayName,Enabled,Action,Direction |
         ConvertTo-Json | Set-Content (Join-Path $env:MIPSION_PROBE_ARTIFACTS 'firewall.json')
-    & $env:MIPSION_PROBE_NATIVE_DRIVER --version
+    "Detected WebView2 Runtime $($runtime.Name)"
     npm run test:probe
     $result = $LASTEXITCODE
 } finally {
