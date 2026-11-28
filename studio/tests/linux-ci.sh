@@ -17,5 +17,5 @@ sudo --preserve-env=MIPSION_PROBE_NODE,MIPSION_PROBE_DRIVER,MIPSION_PROBE_BINARY
     test "$(ip -o link show | wc -l)" -eq 1
     ip -o link show > "$MIPSION_PROBE_ARTIFACTS/network-namespace.txt"
     exec runuser -u "$SUDO_USER" -- \
-      dbus-run-session -- xvfb-run -a "$MIPSION_PROBE_NODE" --test tests/native-probe.test.mjs
+      xvfb-run -a dbus-run-session -- "$MIPSION_PROBE_NODE" --test tests/native-probe.test.mjs
   '

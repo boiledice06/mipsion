@@ -27,7 +27,7 @@
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
         "worker-src": "'self'",
-        "frame-src": "'self'",
+        "frame-src": "'none'",
         "connect-src": "'self' ipc: http://ipc.localhost",
         "img-src": "'self'",
         "font-src": "'self'",

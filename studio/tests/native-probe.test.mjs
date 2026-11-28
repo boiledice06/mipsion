@@ -91,6 +91,7 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
     const { execute } = browser;
     const read = (id) => execute('return document.querySelector(`[data-testid="${arguments[0]}"]`)?.textContent;', [id]);
     const click = (id) => execute('document.querySelector(`[data-testid="${arguments[0]}"]`).click();', [id]);
+    await until(() => read('phase'), (value) => value === 'idle', 12_000);
     const screenshot = async (name) => {
       const base64 = await browser.screenshot();
       await writeFile(path.join(artifacts, `${name}.png`), Buffer.from(base64, 'base64'));

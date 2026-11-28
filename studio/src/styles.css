@@ -18,7 +18,7 @@ button:disabled { opacity: 0.5; }
 output { padding-inline: 8px; }
 .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
 section { min-width: 0; padding: 14px; border: 1px solid #374552; border-radius: 6px; background: #1b2630; }
-iframe { display: block; width: 100%; height: 76px; border: 1px solid #566270; }
+.editor-surface { width: 100%; height: 76px; border: 1px solid #566270; }
 .render-surface { min-height: 48px; }
 canvas, svg { display: block; }
 .material { background-image: repeating-linear-gradient(120deg, #194660 0 12px, #6d4e81 12px 24px); }

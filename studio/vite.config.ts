@@ -14,7 +14,6 @@ export default defineConfig({
   build: {
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari16',
     assetsInlineLimit: 0,
-    rollupOptions: { input: { app: 'index.html', monaco: 'monaco.html' } },
   },
   worker: { format: 'es' },
 });
