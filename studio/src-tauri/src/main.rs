@@ -28,7 +28,7 @@ fn probe_status() -> Result<ProbeStatus, String> {
         architecture: std::env::consts::ARCH,
         tauri_version: tauri::VERSION,
         webview_version: tauri::webview_version().map_err(|error| error.to_string())?,
-        production_assets: cfg!(feature = "custom-protocol") && !cfg!(debug_assertions),
+        production_assets: !tauri::is_dev() && !cfg!(debug_assertions),
     })
 }
 

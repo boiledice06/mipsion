@@ -63,8 +63,13 @@
           });
           window.cancelAnimationFrame(pendingFrame);
           pendingFrame = null;
-          const graphicsResult = graphics.dispose();
-          const monacoResult = await monaco.dispose();
+          let graphicsResult: CleanupResult['graphics'];
+          let monacoResult: CleanupResult['monaco'];
+          try {
+            graphicsResult = graphics.dispose();
+          } finally {
+            monacoResult = await monaco.dispose();
+          }
           await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
           return {
             monaco: monacoResult,
@@ -93,6 +98,7 @@
   }
 
   async function run(forceFallback: boolean) {
+    if (phase === 'running') return;
     phase = 'running';
     failure = '';
     details = null;
@@ -167,7 +173,8 @@
   }
 
   async function cleanup() {
-    if (!disposeActive) return;
+    if (phase !== 'ready' || !disposeActive) return;
+    phase = 'running';
     try {
       const result = await disposeActive();
       assertCleanup(result);
