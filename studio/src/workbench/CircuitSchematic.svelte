@@ -6,8 +6,8 @@
   const labels = [
     ['MUX', 8, 104], ['PC', 21, 146], ['PC + 4', 77, 56], ['I-cache', 74, 130],
     ['IF/ID', 148, 66], ['Control', 191, 58], ['Registers', 193, 133],
-    ['Sign extend', 192, 228], ['ID/EX', 271, 66], ['Branch target', 313, 58],
-    ['ALU', 346, 152], ['ALU control', 309, 248], ['EX/MEM', 369, 66],
+    ['Sign extend', 192, 228], ['ID/EX', 271, 66], ['Branch target', 316, 59],
+    ['ALU', 346, 152], ['ALU control', 309, 248], ['EX/MEM', 371, 70],
     ['D-cache', 426, 126], ['MEM/WB', 491, 66], ['WB MUX', 540, 196],
     ['Writeback bus', 385, 302], ['Forwarding routes', 306, 322],
   ] as const;

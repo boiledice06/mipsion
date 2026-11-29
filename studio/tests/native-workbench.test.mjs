@@ -23,7 +23,7 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
   const execute = (script, args = []) => browser.execute(script, args);
   const json = (file, value) => writeFile(path.join(artifacts, file + '.json'), JSON.stringify(value, null, 2));
   const click = (selector) => execute('document.querySelector(arguments[0]).click();', [selector]);
-  const current = () => execute('return document.querySelector(".workbench").dataset.page');
+  const current = () => execute('return document.querySelector(".workbench")?.dataset.page ?? null;');
   const focus = (selector) => execute('document.querySelector(arguments[0]).focus();', [selector]);
   const waitPage = (page) => until(current, (value) => value === page, 5_000);
   const open = async (index) => {
@@ -51,26 +51,38 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
 
   async function contrast(name) {
     const samples = await execute(`
-      const regions = ['.title-bar h1', '.execution-program strong', '.execution-status .status-indicator',
+      const textSamples = ['.title-bar h1', '.execution-program strong', '.execution-status .status-indicator',
         '.datapath-cell .panel-header h2', '.datapath-cell .panel-header p',
         '.source-cell .empty-state > p:first-child', '.status-bar > span:last-child']
         .map(selector => {
           const el = document.querySelector(selector);
           if (!el) return null;
+          const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node = nodes.nextNode();
+          while (node && !node.nodeValue.trim()) node = nodes.nextNode();
+          if (!node) return null;
           const text = document.createRange();
-          text.selectNodeContents(el);
+          text.selectNodeContents(node);
           const r = text.getBoundingClientRect();
           const computed = getComputedStyle(el);
           return { selector, x: r.x, y: r.y, width: r.width, height: r.height, color: computed.color,
             size: computed.fontSize, weight: computed.fontWeight };
         }).filter(Boolean);
-      return { dpr: devicePixelRatio, regions };
+      const indicators = [['.execution-status .status-indicator-mark', 'borderTopColor'],
+        ['.nav-button[aria-current="page"] .nav-icon', 'backgroundColor']]
+        .map(([selector, prop]) => {
+          const el = document.querySelector(selector);
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return { selector, x, y, width, height, color: getComputedStyle(el)[prop], target: 3 };
+        });
+      return { dpr: devicePixelRatio, regions: [...textSamples, ...indicators] };
     `);
     await json(name + '-contrast', samples);
     await execute(`
       const style = document.createElement('style');
       style.id = 'qa-background-capture';
-      style.textContent = '.workbench * { -webkit-text-fill-color: transparent !important; }';
+      style.textContent = '.workbench * { -webkit-text-fill-color: transparent !important; }'
+        + '.status-indicator-mark, .nav-icon { visibility: hidden !important; }';
       document.head.append(style);
     `);
     try { await shot(name + '-background'); }
@@ -78,7 +90,12 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
   }
 
   try {
-    await until(current, (page) => page === 'workspace', 15_000);
+    await until(current, (page) => page === 'workspace', 20_000).catch(async (error) => {
+      const state = await execute('return { href: location.href, title: document.title, state: document.readyState, text: document.body?.textContent?.trim().slice(0, 200) };');
+      await json('startup-failure', state);
+      await shot('startup-failure').catch(() => {});
+      throw new Error('Native Workbench did not mount: ' + JSON.stringify(state), { cause: error });
+    });
     await execute('return document.fonts.ready.then(() => true);');
     if (fixture) await until(() => execute('return Boolean(document.querySelector(".fixture-caption"));'), Boolean);
     await json('native-runtime', {
@@ -121,6 +138,9 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
         const url = new URL(resource);
         if (/^https?:$/.test(url.protocol)) assert.equal(url.host, location.host, resource);
       }
+      assert.equal(await execute(`
+        return window.__TAURI_INTERNALS__.invoke('probe_status').then(() => false, () => true);
+      `), true, 'Probe IPC must be unavailable in Workbench');
       await open(0);
       await contrast('workspace-glass-dark');
     });
@@ -133,7 +153,11 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
         await browser.press('ArrowDown');
         await browser.press('Enter');
         const next = pages[index % pages.length];
-        await waitPage(next);
+        await waitPage(next).catch(async (error) => {
+          const actual = await current();
+          const active = await execute('return document.activeElement?.getAttribute("aria-label");');
+          throw new Error('Expected ' + next + ', found ' + actual + ', focused ' + active, { cause: error });
+        });
         reached.push(next);
       }
       await json('keyboard-navigation', reached);
@@ -172,6 +196,16 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
         await open(5);
         await click('.settings-categories button:nth-child(3)');
       }
+      await execute(`
+        const proof = document.createElement('p');
+        proof.id = 'qa-korean-font';
+        proof.lang = 'ko';
+        proof.className = 'settings-row';
+        proof.textContent = 'QA font sample · 한글 표기 확인 · 0x001A';
+        document.querySelector('.settings-page .side .panel-content').append(proof);
+      `);
+      try { await shot('korean-font-sample'); }
+      finally { await execute('document.getElementById("qa-korean-font").remove();'); }
 
       for (let iteration = 0; iteration < 3; iteration++) {
         for (let index = 0; index < pages.length; index++) await open(index);

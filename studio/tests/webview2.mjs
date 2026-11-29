@@ -9,7 +9,7 @@ const endpoint = `http://127.0.0.1:${debugPort}`;
 const exec = promisify(execFile);
 const keyCodes = { Tab: 9, Enter: 13, ArrowUp: 38, ArrowDown: 40, ArrowRight: 39, Home: 36, End: 35 };
 
-async function setClientArea(pid, width, height, ratio) {
+async function setClientArea(pid, width, height) {
   const command = [
     '$ErrorActionPreference="Stop"',
     'Add-Type -TypeDefinition @\'',
@@ -28,8 +28,8 @@ async function setClientArea(pid, width, height, ratio) {
     '$o = New-Object WorkbenchWindow+Rect',
     '$c = New-Object WorkbenchWindow+Rect',
     'if (!$h -or ![WorkbenchWindow]::GetWindowRect($h,[ref]$o) -or ![WorkbenchWindow]::GetClientRect($h,[ref]$c)) { throw "Cannot inspect Workbench window" }',
-    '$w = ' + Math.round(width * ratio) + ' + ($o.R-$o.L) - ($c.R-$c.L)',
-    '$he = ' + Math.round(height * ratio) + ' + ($o.B-$o.T) - ($c.B-$c.T)',
+    '$w = ' + width + ' + ($o.R-$o.L) - ($c.R-$c.L)',
+    '$he = ' + height + ' + ($o.B-$o.T) - ($c.B-$c.T)',
     'if (![WorkbenchWindow]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $w, $he, 0x16)) { throw "Native resize failed" }',
   ].join('\n');
   const encoded = Buffer.from(command, 'utf16le').toString('base64');
@@ -140,9 +140,10 @@ export async function openWebView2(binary, artifacts, until) {
       async press(key) {
         const code = keyCodes[key];
         if (!code) throw new Error('Unknown test key ' + key);
-        for (const type of ['rawKeyDown', 'keyUp']) {
-          await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
-        }
+        const params = { key, code: key, windowsVirtualKeyCode: code, nativeVirtualKeyCode: code };
+        await send('Input.dispatchKeyEvent', { ...params, type: key === 'Enter' ? 'keyDown' : 'rawKeyDown',
+          ...(key === 'Enter' ? { text: '\r', unmodifiedText: '\r' } : {}) });
+        await send('Input.dispatchKeyEvent', { ...params, type: 'keyUp' });
       },
       async drag(x, y, delta) {
         await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
@@ -151,8 +152,22 @@ export async function openWebView2(binary, artifacts, until) {
         await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + delta, y, button: 'left', clickCount: 1 });
       },
       async size(width, height) {
-        const { result } = await send('Runtime.evaluate', { expression: 'devicePixelRatio', returnByValue: true });
-        await setClientArea(child.pid, width, height, result.value);
+        const read = async () => (await send('Runtime.evaluate', {
+          expression: '[innerWidth, innerHeight, devicePixelRatio]', returnByValue: true,
+        })).result.value;
+        const [, , ratio] = await read();
+        let physicalWidth = Math.round(width * ratio);
+        let physicalHeight = Math.round(height * ratio);
+        let dimensions;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          await setClientArea(child.pid, physicalWidth, physicalHeight);
+          await new Promise((resolve) => setTimeout(resolve, 180));
+          dimensions = await read();
+          if (dimensions[0] === width && dimensions[1] === height) return;
+          physicalWidth += Math.round((width - dimensions[0]) * ratio);
+          physicalHeight += Math.round((height - dimensions[1]) * ratio);
+        }
+        throw new Error('Native client expected ' + width + 'x' + height + ', observed ' + dimensions.join('x'));
       },
       close,
     };

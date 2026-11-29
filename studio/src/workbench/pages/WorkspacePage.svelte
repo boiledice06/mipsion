@@ -35,7 +35,7 @@
 <div class="workspace-grid" data-layout={layout} bind:clientWidth={width}
   style:--left={left + 'px'} style:--inspector={inspector + 'px'}>
   <div class="source-cell panel-cell" id="workspace-source">
-    <Panel title={view} kind="dense">
+    <Panel title="Assembly Editor" kind="dense" titleHidden>
       {#snippet actions()}
         <SelectionTabs label="Source view" options={['Source', 'Disassembly'] as const} value={view}
           onselect={(value) => { view = value; }} />

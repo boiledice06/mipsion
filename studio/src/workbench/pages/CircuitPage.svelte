@@ -13,6 +13,12 @@
   <div class="primary panel-cell">
     <Panel title="Circuit Studio" description="Full datapath · Conceptual schematic">
       <CircuitSchematic {fixture} />
+      <div class="surface-legend schematic-controls" role="group" aria-label="Datapath presentation">
+        <button type="button" aria-pressed={!stage} onclick={() => { stage = undefined; }}>Full datapath</button>
+        <button type="button" disabled title="Auto-follow requires execution observations">Auto-follow</button>
+        <button type="button" aria-pressed={stage === 'EX'} onclick={() => { stage = 'EX'; }}>EX focus</button>
+        <button type="button" disabled title="Camera controls unavailable">Zoom</button>
+      </div>
       <div class="surface-legend">
         <span class={fixture ? 'fixture-caption' : 'caption'}>{fixture ? 'DESIGN FIXTURE · Static signal highlights' : 'Conceptual control'}</span>
         <span class="caption">Live signals unavailable</span>
