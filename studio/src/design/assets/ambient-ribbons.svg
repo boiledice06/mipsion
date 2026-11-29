@@ -1,0 +1,20 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1464" height="984" viewBox="0 0 1464 984" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Ambient glass light ribbons" opacity="0.8" filter="url(#filter0_f_0_126)">
+<g clip-path="url(#clip0_0_126)">
+<path id="Vector" d="M-108 992C172 582 322 602 502 392C682 182 912 162 1192 -88" stroke-width="52" stroke="#55D7F1" stroke-opacity="0.18"/>
+<path id="Vector_2" d="M-108 992C172 582 322 602 502 392C682 182 912 162 1192 -88" stroke-width="3" stroke="#83E7FF" stroke-opacity="0.48"/>
+<path id="Vector_3" d="M362 1052C682 712 1162 562 1542 92" stroke-width="34" stroke="#A991FF" stroke-opacity="0.21"/>
+<path id="Vector_4" d="M362 1052C682 712 1162 562 1542 92" stroke-width="2" stroke="#BFA7FF" stroke-opacity="0.47"/>
+</g>
+</g>
+<defs>
+<filter id="filter0_f_0_126" x="0" y="0" width="1464" height="984" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="6" result="effect1_foregroundBlur_0_126"/>
+</filter>
+<clipPath id="clip0_0_126">
+<rect width="1440" height="960" fill="white" transform="translate(12 12)"/>
+</clipPath>
+</defs>
+</svg>

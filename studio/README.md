@@ -1,6 +1,11 @@
-# MIPSion Batch 79 technical probe
+# MIPSion Architecture Studio
 
-This temporary desktop surface uses fixed technical test data. It exercises Tauri startup, Core linkage through a NOP assembly, Tauri commands and channels, local Monaco workers, WebGL2, native SVG, Canvas 2D, CSS compositing, and repeated resource cleanup.
+The default desktop launch opens the six-page Workbench in an empty-session state. Its theme, reduced motion, page selection and panel dimensions are presentation state. The standalone Tauri workspace uses the root Core through a one-way path dependency. The root remains the entry point for the emulator and CLI.
+
+- `src/workbench/` contains the persistent shell, six pages and their local view state.
+- `src/design/` contains canonical tokens, generated CSS and TypeScript, Svelte components, local fonts and vector assets.
+- `src/probe/` and `probe/index.html` contain the opt-in Batch 79 technical probe.
+- `tests/` contains the native Windows WebView2 and Ubuntu WebKitGTK validation harnesses.
 
 ## Reproduce
 
@@ -9,6 +14,7 @@ Use Node 22.23.5 with its bundled npm 10.9.9, Rust 1.91.0, and the platform pack
 ```console
 cd studio
 npm ci --engine-strict
+npm run tokens:check
 npm run check
 cargo +1.91.0 test --locked --manifest-path src-tauri/Cargo.toml
 npm run tauri -- build --no-bundle -- --locked
@@ -16,8 +22,23 @@ npm run tauri -- build --no-bundle -- --locked
 
 Set `RUSTUP_TOOLCHAIN=1.91.0` for the Tauri build when your default toolchain differs. The Core workspace keeps its own manifest, lockfile, CLI, and validation workflow. Run its commands from the repository root.
 
-The Studio CI workflow launches the Release binary with no Vite server. Windows CI uses the Windows Server 2022 runner, applies temporary outbound block rules, and drives WebView2 with its loopback DevTools endpoint and a software renderer. Native Linux CI uses `tauri-driver 2.1.0` and WebKitWebDriver under Xvfb in a network namespace with loopback only. The native test records the WebView version, JavaScript-reported renderer, probe results, cleanup results, and screenshots in `probe-artifacts/`. Treat hosted CI and software renderer results separately from physical GPU results. For a physical GPU check, set `MIPSION_REQUIRE_HARDWARE=1` and record the device and driver.
+Run `npm run tokens:generate` after changing `src/design/tokens.json`. The Workbench and optionally selected rendering adapters share these roles. Inter 4.1 and JetBrains Mono 2.304 are bundled under SIL OFL 1.1. Their upstream notices are in `src/design/assets/fonts/`. Activity icons and static circuit geometry originate from Figma nodes `11:135` and `11:264` respectively. The schematic labels denote architectural components. Its display provides no live observations.
+
+### Isolated technical and design fixtures
+
+The Batch 79 probe exercises native Tauri startup, Core linkage, commands and channels, local Monaco workers, WebGL2, native SVG, Canvas 2D, compositing and repeated cleanup. Select its separate native configuration and Rust feature in the same command. Use a separate `CARGO_TARGET_DIR` when keeping both local executables.
+
+```console
+npm run tauri -- build --no-bundle --config src-tauri/tauri.probe.conf.json --features batch79-probe -- --locked
+npm run build -- --mode design-fixture
+```
+
+The second command is the optional Workbench visual comparison build with labeled fixture data. To use that build in a native QA window, run the locked Rust Release build with `--features custom-protocol` immediately afterward. A normal `tauri build` rebuilds the default frontend.
+
+### Native QA
+
+The Studio CI workflow launches both Release binaries with the Vite server stopped. Windows Server 2022 runs WebView2 with temporary per-executable outbound block rules and software rendering. Native Ubuntu CI uses `tauri-driver 2.1.0` and WebKitWebDriver under Xvfb in a loopback-only network namespace. Test screenshots, results and runtime versions are written in `workbench-artifacts/` and `probe-artifacts/` and uploaded as workflow evidence. For a physical GPU probe, set `MIPSION_REQUIRE_HARDWARE=1` and record the device and driver.
 
 The app allows only bundled origins and Tauri IPC. The inline style permission is for Monaco's runtime-generated CSS. Pixi's CSP-compatible module supplies static replacements for its dynamic code generation. The forced fallback control is a labeled fixture and is recorded separately from actual context unavailability or context loss.
 
-The lockfile contains Linux GTK 3 bindings with the open RustSec `RUSTSEC-2024-0429` advisory. A native Linux smoke result does not clear that advisory. Studio distribution and the support decision are outside this probe's scope.
+The Linux GTK 3 dependency graph includes the owner-accepted Medium `RUSTSEC-2024-0429` advisory for `glib 0.18.5`. Track reachability and reassess before a public release. See the verified Batch 79 evidence archive and Batch 80 implementation record in the project's Drive documentation.

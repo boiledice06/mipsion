@@ -1,4 +1,4 @@
-name: Studio Probe
+name: Studio Workbench and Probe
 
 on:
   push:
@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 jobs:
-  studio-probe:
+  studio:
     strategy:
       fail-fast: false
       matrix:
@@ -38,31 +38,54 @@ jobs:
         run: npm audit --audit-level=moderate
       - name: Type check
         run: npm run check
+      - name: Validate canonical tokens
+        run: npm run tokens:check
       - name: Format
         run: cargo +1.91.0 fmt --manifest-path src-tauri/Cargo.toml --all -- --check
-      - name: Probe Rust tests
+      - name: Workbench Rust Debug
         run: cargo +1.91.0 test --locked --manifest-path src-tauri/Cargo.toml
-      - name: Probe Rust Clippy
-        run: cargo +1.91.0 clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
-      - name: Build production probe
+      - name: Workbench Rust Release
+        run: cargo +1.91.0 test --release --locked --manifest-path src-tauri/Cargo.toml
+      - name: Probe Rust Debug
+        run: cargo +1.91.0 test --locked --features batch79-probe --manifest-path src-tauri/Cargo.toml
+      - name: Probe Rust Release
+        run: cargo +1.91.0 test --release --locked --features batch79-probe --manifest-path src-tauri/Cargo.toml
+      - name: Studio Rust Clippy
+        run: cargo +1.91.0 clippy --locked --features batch79-probe --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - name: Studio locked dependency tree
+        run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
+      - name: Install native Linux driver
+        if: runner.os == 'Linux'
+        run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
+      - name: Build production Workbench
         run: npm run tauri -- build --no-bundle -- --locked
         env:
           RUSTUP_TOOLCHAIN: 1.91.0
-      - name: Probe locked dependency tree
-        run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
-      - name: Install native Linux probe driver
+      - name: Linux native Workbench smoke in loopback namespace
         if: runner.os == 'Linux'
-        run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
-      - name: Linux native WebKitGTK smoke in network namespace
-        if: runner.os == 'Linux'
-        run: bash tests/linux-ci.sh
-      - name: Windows WebView2 smoke with outbound networking blocked
+        run: bash tests/linux-ci.sh workbench
+      - name: Windows native Workbench smoke with outbound networking blocked
         if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/windows-ci.ps1 -Kind workbench
+      - name: Build isolated Batch 79 probe
+        if: success() || failure()
+        id: build-probe
+        run: npm run tauri -- build --no-bundle --config src-tauri/tauri.probe.conf.json --features batch79-probe -- --locked
+        env:
+          RUSTUP_TOOLCHAIN: 1.91.0
+      - name: Linux native Batch 79 regression in loopback namespace
+        if: (success() || failure()) && runner.os == 'Linux' && steps.build-probe.outcome == 'success'
+        run: bash tests/linux-ci.sh
+      - name: Windows native Batch 79 regression with outbound networking blocked
+        if: (success() || failure()) && runner.os == 'Windows' && steps.build-probe.outcome == 'success'
         shell: pwsh
         run: ./tests/windows-ci.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: studio-probe-${{ matrix.os }}
-          path: studio/probe-artifacts/
+          name: studio-native-${{ matrix.os }}
+          path: |
+            studio/probe-artifacts/
+            studio/workbench-artifacts/
           if-no-files-found: warn

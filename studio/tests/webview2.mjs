@@ -1,10 +1,41 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { promisify } from 'node:util';
 
 const debugPort = 19279;
 const endpoint = `http://127.0.0.1:${debugPort}`;
+const exec = promisify(execFile);
+const keyCodes = { Tab: 9, Enter: 13, ArrowUp: 38, ArrowDown: 40, ArrowRight: 39, Home: 36, End: 35 };
+
+async function setClientArea(pid, width, height, ratio) {
+  const command = [
+    '$ErrorActionPreference="Stop"',
+    'Add-Type -TypeDefinition @\'',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public static class WorkbenchWindow {',
+    ' [StructLayout(LayoutKind.Sequential)] public struct Rect { public int L,T,R,B; }',
+    ' [DllImport("user32")] public static extern bool GetWindowRect(IntPtr h,out Rect r);',
+    ' [DllImport("user32")] public static extern bool GetClientRect(IntPtr h,out Rect r);',
+    ' [DllImport("user32")] public static extern bool SetWindowPos(IntPtr h,IntPtr p,int x,int y,int w,int height,uint flags);',
+    ' [DllImport("user32")] public static extern bool SetProcessDPIAware();',
+    '}',
+    "'@",
+    '[WorkbenchWindow]::SetProcessDPIAware() | Out-Null',
+    '$h=(Get-Process -Id ' + pid + ').MainWindowHandle',
+    '$o = New-Object WorkbenchWindow+Rect',
+    '$c = New-Object WorkbenchWindow+Rect',
+    'if (!$h -or ![WorkbenchWindow]::GetWindowRect($h,[ref]$o) -or ![WorkbenchWindow]::GetClientRect($h,[ref]$c)) { throw "Cannot inspect Workbench window" }',
+    '$w = ' + Math.round(width * ratio) + ' + ($o.R-$o.L) - ($c.R-$c.L)',
+    '$he = ' + Math.round(height * ratio) + ' + ($o.B-$o.T) - ($c.B-$c.T)',
+    'if (![WorkbenchWindow]::SetWindowPos($h, [IntPtr]::Zero, 0, 0, $w, $he, 0x16)) { throw "Native resize failed" }',
+  ].join('\n');
+  const encoded = Buffer.from(command, 'utf16le').toString('base64');
+  await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
+    { windowsHide: true, timeout: 12_000 });
+}
 
 export async function openWebView2(binary, artifacts, until) {
   const existing = await fetch(`${endpoint}/json/version`, { signal: AbortSignal.timeout(500) }).catch(() => null);
@@ -88,9 +119,10 @@ export async function openWebView2(binary, artifacts, until) {
 
     await send('Runtime.enable');
     await send('Log.enable');
+    const version = await send('Browser.getVersion').catch(() => null);
     return {
-      info: { transport: 'WebView2 CDP', url: target.url },
-      async execute(script, args) {
+      info: { transport: 'WebView2 CDP', url: target.url, version },
+      async execute(script, args = []) {
         const result = await send('Runtime.evaluate', {
           expression: `(function() { ${script} }).apply(null, ${JSON.stringify(args)})`,
           returnByValue: true,
@@ -104,6 +136,23 @@ export async function openWebView2(binary, artifacts, until) {
       async screenshot() {
         const { data } = await send('Page.captureScreenshot', { format: 'png', fromSurface: true });
         return data;
+      },
+      async press(key) {
+        const code = keyCodes[key];
+        if (!code) throw new Error('Unknown test key ' + key);
+        for (const type of ['rawKeyDown', 'keyUp']) {
+          await send('Input.dispatchKeyEvent', { type, key, code: key, windowsVirtualKeyCode: code });
+        }
+      },
+      async drag(x, y, delta) {
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+        await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + delta, y, button: 'left', buttons: 1 });
+        await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + delta, y, button: 'left', clickCount: 1 });
+      },
+      async size(width, height) {
+        const { result } = await send('Runtime.evaluate', { expression: 'devicePixelRatio', returnByValue: true });
+        await setClientArea(child.pid, width, height, result.value);
       },
       close,
     };

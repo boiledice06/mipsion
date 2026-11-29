@@ -5,11 +5,14 @@
   "type": "module",
   "engines": { "node": "22.23.5", "npm": "10.9.9" },
   "scripts": {
+    "tokens:generate": "node scripts/generate-tokens.mjs",
+    "tokens:check": "node scripts/generate-tokens.mjs --check",
     "dev": "vite --host 127.0.0.1",
     "check": "svelte-check --tsconfig ./tsconfig.json",
     "build": "vite build",
     "tauri": "tauri",
-    "test:probe": "node --test tests/native-probe.test.mjs"
+    "test:probe": "node --test tests/native-probe.test.mjs",
+    "test:workbench": "node --test tests/native-workbench.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

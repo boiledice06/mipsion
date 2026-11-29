@@ -19,4 +19,5 @@ serde_json = "=1.0.153"
 tauri = { version = "=2.12.7", default-features = false, features = ["wry"] }
 
 [features]
+batch79-probe = []
 custom-protocol = ["tauri/custom-protocol"]

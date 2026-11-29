@@ -1,79 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { openWebView2 } from './webview2.mjs';
+import { openWebDriver, until } from './webdriver.mjs';
 
 const artifacts = path.resolve(process.env.MIPSION_PROBE_ARTIFACTS ?? 'probe-artifacts');
-const endpoint = 'http://127.0.0.1:4444';
-
-async function request(route, body, method = body === undefined ? 'GET' : 'POST', timeout = 30_000) {
-  const res = await fetch(`${endpoint}${route}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(timeout),
-  }).catch((error) => { throw new Error(`${method} ${route}: ${error.message}`, { cause: error }); });
-  const { value } = await res.json();
-  if (!res.ok || value?.error) throw new Error(`${method} ${route}: ${value?.message ?? res.status}`);
-  return value;
-}
-
-async function until(read, isReady, duration = 65_000) {
-  const deadline = Date.now() + duration;
-  while (Date.now() < deadline) {
-    const value = await read();
-    if (isReady(value)) return value;
-    await delay(200);
-  }
-  throw new Error('Timed out waiting for the technical fixture');
-}
-
-async function openWebDriver(binary) {
-  const args = ['--port', '4444', '--native-port', '4445'];
-  if (process.env.MIPSION_PROBE_NATIVE_DRIVER) {
-    args.push('--native-driver', process.env.MIPSION_PROBE_NATIVE_DRIVER);
-  }
-  const driver = spawn(process.env.MIPSION_PROBE_DRIVER ?? 'tauri-driver', args, {
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-  });
-  let driverLog = '';
-  driver.stdout.on('data', (value) => { driverLog += value; });
-  driver.stderr.on('data', (value) => { driverLog += value; });
-  driver.on('error', (error) => { driverLog += String(error); });
-
-  let session;
-  async function close() {
-    if (session) await request(`/session/${session.sessionId}`, undefined, 'DELETE').catch(() => {});
-    driver.kill();
-    await writeFile(path.join(artifacts, 'driver.log'), driverLog);
-  }
-  try {
-    await until(() => request('/status').catch(() => null), (value) => value?.ready, 12_000);
-    session = await request('/session', {
-      capabilities: {
-        alwaysMatch: {
-          browserName: 'wry',
-          'tauri:options': { application: binary },
-        },
-      },
-    }, 'POST', 65_000);
-    const route = `/session/${session.sessionId}`;
-    return {
-      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities },
-      execute: (script, args) => request(`${route}/execute/sync`, { script, args }),
-      screenshot: () => request(`${route}/screenshot`),
-      close,
-    };
-  } catch (error) {
-    await close();
-    throw error;
-  }
-}
-
 test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
   assert.ok(process.env.MIPSION_PROBE_BINARY, 'Set the absolute Release probe binary path');
   assert.ok(process.env.MIPSION_PROBE_NETWORK_MODE, 'Record the process networking isolation');
@@ -86,7 +18,7 @@ test('Batch 79 native production probe', { timeout: 220_000 }, async (t) => {
   const binary = path.resolve(process.env.MIPSION_PROBE_BINARY);
   const browser = process.platform === 'win32'
     ? await openWebView2(binary, artifacts, until)
-    : await openWebDriver(binary);
+    : await openWebDriver(binary, artifacts);
   try {
     const { execute } = browser;
     const read = (id) => execute('return document.querySelector(`[data-testid="${arguments[0]}"]`)?.textContent;', [id]);

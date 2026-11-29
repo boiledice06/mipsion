@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-probe/
+workbench-artifacts/
 probe-artifacts/
 src-tauri/target/
 src-tauri/gen/

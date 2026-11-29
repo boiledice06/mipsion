@@ -1,3 +1,9 @@
+param(
+    [ValidateSet('probe', 'workbench')] [string]$Kind = 'probe',
+    [string]$Binary = 'src-tauri/target/release/mipsion-studio-probe.exe',
+    [string]$Artifacts,
+    [switch]$Hardware
+)
 $ErrorActionPreference = 'Stop'
 
 $runtimeRoot = Join-Path ${env:ProgramFiles(x86)} 'Microsoft\EdgeWebView\Application'
@@ -7,13 +13,13 @@ $runtime = Get-ChildItem -LiteralPath $runtimeRoot -Directory |
 if (-not $runtime) { throw 'WebView2 Runtime is missing' }
 $webview = Join-Path $runtime.FullName 'msedgewebview2.exe'
 if (-not (Test-Path -LiteralPath $webview -PathType Leaf)) { throw 'WebView2 executable is missing' }
-$env:MIPSION_PROBE_BINARY = (Resolve-Path 'src-tauri/target/release/mipsion-studio-probe.exe').Path
+$env:MIPSION_PROBE_BINARY = (Resolve-Path -LiteralPath $Binary).Path
 $env:MIPSION_PROBE_NETWORK_MODE = 'Windows Firewall outbound deny for Studio and its WebView2 runtime'
-$env:MIPSION_PROBE_SOFTWARE_GL = '1'
-$env:MIPSION_PROBE_ARTIFACTS = Join-Path (Get-Location) 'probe-artifacts'
+$env:MIPSION_PROBE_SOFTWARE_GL = if ($Hardware) { '0' } else { '1' }
+$env:MIPSION_PROBE_ARTIFACTS = if ($Artifacts) { $Artifacts } else { Join-Path (Get-Location) "$Kind-artifacts" }
 New-Item -ItemType Directory -Force -Path $env:MIPSION_PROBE_ARTIFACTS | Out-Null
 
-$ruleGroup = "MIPSion Batch 79 $([guid]::NewGuid())"
+$ruleGroup = "MIPSion $Kind $([guid]::NewGuid())"
 $nonLoopback = @(
     '0.0.0.0-126.255.255.255',
     '128.0.0.0-255.255.255.255',
@@ -35,7 +41,7 @@ try {
         ConvertTo-Json | Set-Content (Join-Path $env:MIPSION_PROBE_ARTIFACTS 'firewall.json')
     "Detected WebView2 Runtime $($runtime.Name)"
     "Automation session $((Get-Process -Id $PID).SessionId)"
-    npm run test:probe
+    npm run "test:$Kind"
     $result = $LASTEXITCODE
 } finally {
     Get-NetFirewallRule -Group $ruleGroup -ErrorAction SilentlyContinue | Remove-NetFirewallRule

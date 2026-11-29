@@ -1,7 +1,8 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { defineConfig } from 'vite';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  root: mode === 'technical-probe' ? 'probe' : '.',
   base: './',
   plugins: [svelte()],
   clearScreen: false,
@@ -12,8 +13,10 @@ export default defineConfig({
     watch: { ignored: ['**/src-tauri/**'] },
   },
   build: {
+    outDir: mode === 'technical-probe' ? '../dist-probe' : 'dist',
+    emptyOutDir: true,
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari16',
     assetsInlineLimit: 0,
   },
   worker: { format: 'es' },
-});
+}));

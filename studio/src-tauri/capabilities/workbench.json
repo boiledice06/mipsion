@@ -1,0 +1,6 @@
+{
+  "identifier": "workbench",
+  "description": "The Workbench requires no Tauri command permissions.",
+  "windows": ["workbench"],
+  "permissions": []
+}
