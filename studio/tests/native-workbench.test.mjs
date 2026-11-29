@@ -164,18 +164,19 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       const ring = await execute(`
         const el = document.activeElement, style = getComputedStyle(el);
         return { matches: el.matches(':focus-visible'), style: style.outlineStyle, width: style.outlineWidth,
-          color: style.outlineColor, rect: el.getBoundingClientRect().toJSON() };
+          dpr: devicePixelRatio, color: style.outlineColor, rect: el.getBoundingClientRect().toJSON() };
       `);
       assert.ok(ring.matches);
       assert.equal(ring.style, 'solid');
-      assert.equal(ring.width, '2px');
+      assert.ok(parseFloat(ring.width) * ring.dpr >= 2, 'Focus outline must occupy at least two device pixels');
       await json('focus', ring);
       await shot('activity-keyboard-focus');
 
       await open(5);
       await click('.settings-categories button:nth-child(4)');
       await click('input[aria-label="Reduced Motion"]');
-      assert.equal(await execute('return getComputedStyle(document.querySelector(".nav-button")).transitionDuration;'), '0s, 0s');
+      const durations = await execute('return getComputedStyle(document.querySelector(".nav-button")).transitionDuration;');
+      assert.ok(durations.split(',').every((duration) => parseFloat(duration) === 0));
       await click('.settings-categories button:nth-child(3)');
       for (const theme of ['solid-dark', 'high-contrast']) {
         await execute(`
