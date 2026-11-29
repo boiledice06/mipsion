@@ -127,16 +127,31 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
         views[page] = { raster, geometry: await geometry() };
       }
       await json('reference-geometry', { viewport: referenceViewport, views });
-      const resources = await execute(`
-        return performance.getEntriesByType('resource').map(entry => entry.name);
+      const assets = await execute(`
+        return Promise.all(['Inter', 'JetBrains Mono'].map(family => document.fonts.load('13px "' + family + '"')))
+          .then(loaded => {
+            const fontUrls = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]
+              .filter(rule => rule.type === CSSRule.FONT_FACE_RULE)
+              .flatMap(rule => [...rule.style.getPropertyValue('src').matchAll(/url\\(["']?([^"')]+)["']?\\)/g)]
+                .map(match => new URL(match[1], sheet.href || location.href).href)));
+            return {
+              fonts: loaded.map(faces => faces.map(face => ({ family: face.family, status: face.status }))),
+              declared: [...fontUrls,
+                ...[...document.querySelectorAll('script[src], link[href]')].map(node => node.src || node.href)],
+              timing: performance.getEntriesByType('resource').map(entry => entry.name),
+            };
+          });
       `);
-      await json('resource-urls', resources);
+      await json('resource-urls', assets);
       const location = new URL(await execute('return location.href;'));
       assert.doesNotMatch(location.href, /127\.0\.0\.1:1420/);
-      assert.ok(resources.some((resource) => /\.woff2$/.test(resource)));
-      for (const resource of resources) {
+      // Some native WebKitGTK builds omit custom-scheme fonts from Resource Timing.
+      assert.equal(assets.declared.filter((resource) => /\.woff2$/.test(resource)).length, 2);
+      assert.ok(assets.fonts.every((faces) => faces.length > 0 && faces.every((font) => font.status === 'loaded')));
+      for (const resource of [...assets.declared, ...assets.timing]) {
         const url = new URL(resource);
-        if (/^https?:$/.test(url.protocol)) assert.equal(url.host, location.host, resource);
+        assert.equal(url.protocol, location.protocol, resource);
+        assert.equal(url.host, location.host, resource);
       }
       assert.equal(await execute(`
         return window.__TAURI_INTERNALS__.invoke('probe_status').then(() => false, () => true);
