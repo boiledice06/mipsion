@@ -61,6 +61,10 @@ jobs:
       - name: Install native Linux driver
         if: runner.os == 'Linux'
         run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
+      - name: Batch 83 Release history stress and measurements
+        run: |
+          cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example history_benchmark
+          python ../tools/measure_history.py --exe src-tauri/target/release/examples/history_benchmark history-artifacts
       - name: Build production Workbench
         run: npm run tauri -- build --no-bundle -- --locked
         env:
@@ -93,4 +97,5 @@ jobs:
             studio/probe-artifacts/
             studio/workbench-artifacts/
             studio/worker-artifacts/
+            studio/history-artifacts/
           if-no-files-found: warn

@@ -124,6 +124,9 @@ pub struct Metrics {
     pub ordinary_nested_payload_upper_bound_bytes: usize,
     pub priority_slots_upper_bound_bytes: usize,
     pub observation_slots_bytes: usize,
+    pub source_marker_slots_bytes: usize,
+    pub source_order_tag_bytes: usize,
+    pub source_fixed_bytes: usize,
     pub retained_image_bytes: usize,
     /// Conservative allowance: SourceMap's private capacity is bounded by Core.
     pub retained_source_map_allowance: usize,

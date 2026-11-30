@@ -16,6 +16,15 @@ pub struct Observation {
     pub body: ObservationBody,
 }
 impl Observation {
+    pub(crate) fn checked_heap_bytes(&self) -> Option<usize> {
+        match &self.body {
+            ObservationBody::Functional(t) => t
+                .register_changes
+                .capacity()
+                .checked_mul(std::mem::size_of::<mipsion::trace::RegisterChange>()),
+            ObservationBody::Pipeline(_) => Some(0),
+        }
+    }
     pub(super) fn heap_bytes(&self) -> usize {
         match &self.body {
             ObservationBody::Functional(trace) => {

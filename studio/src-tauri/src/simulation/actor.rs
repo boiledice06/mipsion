@@ -15,6 +15,12 @@ use std::{
 };
 
 static NEXT_SESSION: AtomicU64 = AtomicU64::new(1);
+#[path = "source.rs"]
+mod source;
+pub(crate) use source::{
+    Claim, GenerationMarker, HistorySource, SourceError, SourceEvent, SourceSnapshot,
+};
+use source::{OrderedObservation, SourceJournal};
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -175,7 +181,8 @@ impl Drop for Control {
 }
 struct Ingress {
     queue: VecDeque<Envelope>,
-    observations: VecDeque<Observation>,
+    observations: VecDeque<OrderedObservation>,
+    source: Option<SourceJournal>,
     observation_heap: usize,
     pause: Option<Control>,
     shutdown: Option<Control>,
@@ -234,7 +241,7 @@ impl WorkerOwner {
             .map_err(|_| Error::Allocation)?;
         let observation_slots_bytes = observations
             .capacity()
-            .checked_mul(std::mem::size_of::<Observation>())
+            .checked_mul(std::mem::size_of::<OrderedObservation>())
             .ok_or(Error::ResourceLimit)?;
         let worst_trace_heap =
             Limits::OBSERVATIONS * 32 * std::mem::size_of::<mipsion::trace::RegisterChange>();
@@ -254,6 +261,7 @@ impl WorkerOwner {
                     + std::mem::size_of::<Completion<Result<Status, Error>>>()
                     + 2 * std::mem::size_of::<usize>()),
             observation_slots_bytes,
+            source_order_tag_bytes: observations.capacity() * std::mem::size_of::<u64>(),
             fixed_structures_allowance_bytes: std::mem::size_of::<Actor>()
                 + std::mem::size_of::<Shared>()
                 + 4096,
@@ -264,6 +272,7 @@ impl WorkerOwner {
             ingress: Mutex::new(Ingress {
                 queue,
                 observations,
+                source: None,
                 observation_heap: 0,
                 pause: None,
                 shutdown: None,
@@ -491,7 +500,7 @@ impl Controller {
     }
     pub fn attach_observations(&self) -> Result<ObservationReader, Error> {
         let mut g = lock(&self.shared.ingress);
-        if g.consumer {
+        if g.consumer || g.source.is_some() {
             return Err(Error::Busy);
         }
         g.consumer = true;
@@ -501,7 +510,7 @@ impl Controller {
         })
     }
     #[cfg(test)]
-    pub(super) fn test_wait_control(&self, shutdown: bool) {
+    pub(crate) fn test_wait_control(&self, shutdown: bool) {
         let mut g = lock(&self.shared.ingress);
         while if shutdown {
             g.shutdown.is_none()
@@ -516,7 +525,7 @@ impl Controller {
         }
     }
     #[cfg(test)]
-    pub(super) fn test_candidate_gate(
+    pub(crate) fn test_candidate_gate(
         &self,
         entered: std::sync::mpsc::SyncSender<()>,
         release: std::sync::mpsc::Receiver<()>,
@@ -553,18 +562,18 @@ impl ObservationReader {
     pub fn try_recv(&self) -> Option<Observation> {
         let mut g = lock(&self.shared.ingress);
         let value = g.observations.pop_front()?;
-        g.observation_heap -= value.heap_bytes();
+        g.observation_heap -= value.value.heap_bytes();
         self.shared.changed.notify_all();
-        Some(value)
+        Some(value.value)
     }
     pub fn recv_timeout(&self, timeout: Duration) -> Option<Observation> {
         let deadline = Instant::now() + timeout;
         let mut g = lock(&self.shared.ingress);
         loop {
             if let Some(value) = g.observations.pop_front() {
-                g.observation_heap -= value.heap_bytes();
+                g.observation_heap -= value.value.heap_bytes();
                 self.shared.changed.notify_all();
-                return Some(value);
+                return Some(value.value);
             }
             if g.closed {
                 return None;
@@ -948,6 +957,9 @@ impl Actor {
         if self.priority_pending() {
             return Err(Error::Cancelled);
         }
+        if let Some(source) = &lock(&self.shared.ingress).source {
+            source.ready()?;
+        }
         let old_bytes = self.initial.as_ref().map_or(0, Initial::buffer_bytes);
         let temporary = if loading {
             initial.buffer_bytes()
@@ -996,6 +1008,17 @@ impl Actor {
         let mut g = lock(&self.shared.ingress);
         if g.pause.is_some() || g.shutdown.is_some() {
             return Err(Error::Cancelled);
+        }
+        if let Some(source) = g.source.as_mut() {
+            source.ready()?;
+            source.order += 1;
+            source.markers.push_back(GenerationMarker::new(
+                self.status,
+                generation,
+                revision,
+                source.order,
+                initial.config.kind(),
+            ));
         }
         // Move the old machine out; destruction happens after releasing ingress.
         let old_engine = self.engine.replace(candidate);
@@ -1055,6 +1078,16 @@ impl Actor {
             self.stop(StopReason::CounterExhausted);
             return;
         }
+        let source_exhausted = {
+            let g = lock(&self.shared.ingress);
+            g.source
+                .as_ref()
+                .is_some_and(|s| s.order == u64::MAX || s.observations_produced == u64::MAX)
+        };
+        if source_exhausted {
+            self.stop(StopReason::CounterExhausted);
+            return;
+        }
         let engine = self.engine.as_mut().expect("execution requires a machine");
         if let Some((pc, sequence)) = engine.boundary_key(self.status.boundaries) {
             let key = (self.status.generation, pc, sequence);
@@ -1102,7 +1135,18 @@ impl Actor {
                 "single producer reserved a slot"
             );
             g.observation_heap += heap;
-            g.observations.push_back(observation);
+            let order = if let Some(source) = g.source.as_mut() {
+                source.order += 1;
+                source.observations_produced += 1;
+                source.order
+            } else {
+                0
+            };
+            g.observations.push_back(OrderedObservation {
+                order,
+                value: observation,
+            });
+            g.status = self.status;
             g.metrics.observation_high_water =
                 g.metrics.observation_high_water.max(g.observations.len());
             g.metrics.observation_heap_high_water = g

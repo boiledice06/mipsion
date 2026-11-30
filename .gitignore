@@ -6,3 +6,4 @@
 # Alternate name used for exported asset metadata
 /assets/*.Zone.Identifier
 studio/worker-artifacts/
+tools/__pycache__/

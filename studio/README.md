@@ -58,3 +58,11 @@ python ../tools/measure_worker.py --exe src-tauri/target/release/examples/worker
 The benchmark is labeled technical test content. CSV/JSON includes actual
 100,000-cycle workloads, control latency and OS memory observations; none is a
 total-process memory ceiling or a full application benchmark.
+
+## Bounded History (Batch 83)
+
+The Rust library provides observation-only historical inspection with bounded
+retention, ordered generation markers, recoverable ingestion and non-Clone query
+leases. See [History contract](src-tauri/HISTORY_CONTRACT.md) for lifecycle,
+availability, allocated-capacity accounting and reproduction. The Workbench
+remains an empty session; backend tests add no production IPC or Timeline.

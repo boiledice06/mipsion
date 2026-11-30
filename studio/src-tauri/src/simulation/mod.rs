@@ -6,6 +6,9 @@ mod error;
 mod observation;
 mod session;
 
+pub(crate) use actor::{
+    Claim, GenerationMarker, HistorySource, SourceError, SourceEvent, SourceSnapshot,
+};
 pub use actor::{Controller, ObservationReader, Ticket, WorkerOwner};
 pub use command::{Command, LoadSpec, Outcome, Reply, ReplyKind};
 pub use engine::{Architecture, EngineConfig, EngineKind, Inspection, ProgramImage, RevisionTags};

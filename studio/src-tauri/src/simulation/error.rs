@@ -1,6 +1,7 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {
     Busy,
+    LifecycleBackpressure,
     Closed,
     NoProgram,
     StaleGeneration,

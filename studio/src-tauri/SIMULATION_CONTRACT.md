@@ -1,5 +1,10 @@
 # Batch 82 Simulation Worker contract
 
+Batch83 extends this standalone contract with an optional ordered History source
+bridge. See [History contract](HISTORY_CONTRACT.md): journal128/48-byte markers,
+private observation order tags, atomic handoff and lifecycle backpressure. The
+standalone Worker semantics and existing31 regression tests remain unchanged.
+
 Owner approved the preflight contracts and initial limits on 2026-11-30 KST, including Core allocation/OOM limitations. This is a Rust backend contract. History (83), production IPC/DTO/credit/ACK/resync (84), editor revision management (85), UI and reverse execution are excluded.
 
 ## Ownership and requests
