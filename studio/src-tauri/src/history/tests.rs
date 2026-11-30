@@ -487,6 +487,11 @@ fn panic_and_allocation_failures_at_every_ownership_boundary_are_recoverable() {
                     run(&c, 1);
                     entered.recv_timeout(WAIT).unwrap();
                 }
+                // Run completion acknowledges execution intent, not retirement.
+                // Ingestion is deliberately held at a marker boundary here;
+                // wait for the actual observation before Pause cancels intent.
+                c.wait_for(WAIT, |s| s.boundaries == 1 && s.observations == 1)
+                    .unwrap();
                 c.pause().unwrap();
                 let before = c.status();
                 release.send(()).unwrap();
