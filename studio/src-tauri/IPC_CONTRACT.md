@@ -34,6 +34,8 @@ Receipt는 token/document/epoch/sequence/actual bytes를 확인한다. Frame ACK
 
 ACK 응답 자신의 slot은 다음 ACK의 `previous`로 정산한다. idle 때는 ACK slot 하나가 남으며 ACK-of-ACK loop를 만들지 않는다. SDK의 ordinary/priority Promise 완료는 해당 응답의 receipt 정산 뒤다. 이에 따라 연속 control 호출의 credit race를 retry/sleep으로 숨기지 않는다. Store apply/명시적 discard 뒤 ACK하며 renderer/RAF 완료를 기다리지 않는다.
 
+새 문서의 caller-initiated Resync는 idempotent `StudioClient.start()` 완료 Promise를 기다린다. Store의 connected 표시는 초기 Subscribe의 receipt 정산 완료보다 먼저 관측될 수 있으며 control slot 해제 증거가 아니다. 재생성 harness도 같은 시작 완료 장벽을 사용한다.
+
 History QueryLease → bounded DTO → lease drop → bounded JSON → native send 순서다. ACK까지 lease/DTO/재전송 body를 보존하지 않는다. 64개가 byte 한도를 넘으면 실제 보낸 prefix만 남기고 마지막 transmitted sequence까지 cursor를 전진한다. 단일 record도 못 들어가면 `SingleRecordTooLarge`가 명시된다. send cursor와 마지막 ACK prefix는 별개다.
 
 ## Cutover와 Store

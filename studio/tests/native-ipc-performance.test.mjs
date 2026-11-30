@@ -23,7 +23,7 @@ test('Batch 84 B3 native transport, sustained streaming and generation churn',{t
  const engines=[{kind:'functional'},{kind:'pipeline',value:{forwarding:true,caches:{instruction:{capacity:1024,lineSize:16,ways:2},data:{capacity:1024,lineSize:16,ways:2},missLatency:8}}}];
  const throughput=[],retention=[],heaps=[];
  try{
-  assert.equal(await execute(`return import(arguments[0]).then(m=>{window.qaStudio=m.studio;return Boolean(m.studio);});`,[entry]),true);
+  assert.equal(await execute(`return import(arguments[0]).then(async m=>{window.qaStudio=m.studio;await m.studio.start();return Boolean(m.studio);});`,[entry]),true);
   await until(()=>execute('return window.qaStudio.store.snapshot.connection;'),v=>v==='connected',20000);
   await action(`
    window.qaTiming={};window.qaTimingDrop=qaStudio.observeTiming(sample=>{const rows=qaTiming[sample.phase]??(qaTiming[sample.phase]=[]);if(rows.length<1000)rows.push(sample);});

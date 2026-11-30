@@ -101,6 +101,23 @@ test('priority completion waits for its exact credit release without retry or sl
  release();await startup;assert.equal(completed,true);
  await client.priority({kind:'resync',value:{generation:'1',first:'1'}});assert.equal(controls,2);
 });
+test('startup completion fences initial Subscribe credit even when connected is already visible',async()=>{
+ let entered,release;const atAck=new Promise(r=>{entered=r;});const gate=new Promise(r=>{release=r;});let epoch=0,token=6000,channels=0;
+ const port={channel:()=>{channels++;return '__CHANNEL__:1';},invoke:async(command,{request})=>{
+  if(command==='studio_connect')return hello();
+  if(command==='studio_priority'){const c=subscribed(String(++epoch));c.receipt=receipt(request.requestId,'0',String(5000+epoch));return encoded(c);}
+  if(command==='studio_ack'){
+   if(request.receipts.some(r=>r.token==='5001')){entered();await gate;}
+   return encoded({delivery,schemaVersion:1,session:d('9007199254740993'),receipt:receipt('0','0',String(token++)),statusRevision:d('2'),current:status(),stopped:null,result:{kind:'ok',value:{kind:'ack',value:{released:request.receipts.length}}}});
+  }throw Error('Unexpected technical test command');
+ }};
+ const client=new StudioClient(port);const startup=client.start();let complete=false;void startup.then(()=>{complete=true;});await atAck;
+ assert.equal(client.store.snapshot.connection,'connected');assert.equal(complete,false);assert.equal(client.metrics.priority,1);
+ await assert.rejects(client.priority({kind:'resync',value:{generation:'1',first:'1'}}),/Priority capacity/);
+ assert.equal(client.start(),startup);release();await startup;assert.equal(client.metrics.priority,0);
+ await client.priority({kind:'resync',value:{generation:'1',first:'1'}});assert.equal(channels,1);assert.equal(epoch,2);
+});
+
 test('historical cursor rejects older replies while preserving their valid records',()=>{
  const store=new StudioStore();store.connect(hello());store.control(subscribed());store.applySnapshot(snapshot('2','20'));
  store.beginRequest('10',{generation:'1',first:'1',last:'1'});store.beginRequest('11',{generation:'1',first:'2',last:'2'});

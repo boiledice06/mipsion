@@ -24,7 +24,7 @@ test('Batch 84 production typed IPC, actual Core observations and Store', {timeo
  }
  try {
   await browser.size(1440,960);
-  assert.equal(await execute(`return import(arguments[0]).then(module=>{window.qaStudio=module.studio;return Boolean(module.studio);});`,[entry]),true,'Production client named export');
+  assert.equal(await execute(`return import(arguments[0]).then(async module=>{window.qaStudio=module.studio;await module.studio.start();return Boolean(module.studio);});`,[entry]),true,'Production client named export');
   await until(read,s=>s?.connection==='connected',20000);const empty=await read();assert.equal(empty.state,'empty');assert.equal(empty.generation,'0');assert.equal(empty.cacheRecords,0);assert.equal(empty.metrics.fatal,false);
   await save('runtime',{...browser.info,networkMode:process.env.MIPSION_PROBE_NETWORK_MODE,technicalTestContent:true,entry,empty,jsHeapInstrumentation:process.platform==='win32'?'CDP endpoint available; measurements recorded separately':'NOT TESTED: WebKitWebDriver does not expose JSC heap'});
   const fixture='technical_loop: addiu $t0,$t0,1\nsw $t0,256($zero)\nlw $t1,256($zero)\nb technical_loop\nnop';
@@ -66,7 +66,7 @@ test('Batch 84 production typed IPC, actual Core observations and Store', {timeo
    if(iteration===0)await execute('setTimeout(()=>location.reload(),0);return true;');
    else await execute('void qaStudio.recoverView().catch(()=>{});return true;');
    const recreation=await browser.reconnect();
-   assert.equal(await execute(`return import(arguments[0]).then(module=>{window.qaStudio=module.studio;return Boolean(module.studio);});`,[entry]),true);
+   assert.equal(await execute(`return import(arguments[0]).then(async module=>{window.qaStudio=module.studio;await module.studio.start();return Boolean(module.studio);});`,[entry]),true);
    await until(read,s=>s?.connection==='connected',20000);const after=await read();
    assert.equal(after.session,before.session);assert.equal(after.generation,before.generation);assert.notEqual(after.state,'running');assert.equal(BigInt(after.document),BigInt(before.document)+1n);assert.equal(after.metrics.fatal,false);
    const retained=await action(`return await qaStudio.call({kind:'history',value:{generation:${JSON.stringify(oldGeneration)},first:'1',last:'1',limit:1}});`);assert.equal(retained.value.records[0].generation,oldGeneration);
@@ -77,7 +77,7 @@ test('Batch 84 production typed IPC, actual Core observations and Store', {timeo
   // The external driver deliberately withholds that error receipt. Its credit
   // is reclaimed only by another verified native destruction, never a timeout.
   await execute('void qaStudio.recoverView().catch(()=>{});return true;');const errorRecovery=await browser.reconnect();
-  await execute(`return import(arguments[0]).then(module=>{window.qaStudio=module.studio;return true;});`,[entry]);await until(read,s=>s?.connection==='connected',20000);await save('invalid-ack-recovery',{errorRecovery,after:await read(),native:browser.nativeState()});
+  await execute(`return import(arguments[0]).then(async module=>{window.qaStudio=module.studio;await module.studio.start();return true;});`,[entry]);await until(read,s=>s?.connection==='connected',20000);await save('invalid-ack-recovery',{errorRecovery,after:await read(),native:browser.nativeState()});
   await action(`window.qaHeld=[];window.qaOldFetch=window.fetch;window.fetch=(url,options)=>{if(decodeURIComponent(String(url)).includes('plugin:__TAURI_CHANNEL__|fetch'))return new Promise((resolve,reject)=>qaHeld.push({url,options,resolve,reject}));return qaOldFetch(url,options);};await qaStudio.priority({kind:'resync',value:{generation:${JSON.stringify(oldGeneration)},first:'1'}});window.qaPending=Array.from({length:16},()=>qaStudio.call({kind:'inspect',value:{address:0,length:4096}}).catch(e=>String(e)));return true;`);
   await until(()=>execute('return window.qaHeld.length;'),n=>n>=16,20000);
   const shutdown=await action(`return await qaStudio.priority({kind:'shutdown'});`);assert.equal(shutdown.result.value.value.drained,true);assert.equal(shutdown.delivery.frames,4);assert.equal(shutdown.delivery.replies,16);assert.equal((await read()).state,'closed');await save('shutdown',{shutdown,pendingFrontendReplies:(await read()).metrics.pending,consumerDrained:false});

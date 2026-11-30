@@ -18,6 +18,8 @@ export class StudioClient {
  constructor(port:NativePort=nativePort,store=new StudioStore()){this.#port=port;this.store=store;}
  observeTiming(listener:(sample:TransportTiming)=>void):()=>void {if(this.#timing)throw new Error('Timing subscriber capacity');this.#timing=listener;let active=true;return()=>{if(active){active=false;this.#timing=null;}};}
  #sample(phase:string,start:number,bytes=0,records=0):void {try{this.#timing?.(Object.freeze({phase,milliseconds:performance.now()-start,bytes,records}));}catch{/* Diagnostics cannot block command or receipt accounting. */}}
+ /** Await startup completion before caller-initiated resync; observable Store
+  * connection can arrive while the initial Subscribe credit is settling. */
  start():Promise<void> {
   if(this.#connect)return this.#connect;
   this.#channel=this.#port.channel(value=>this.#receive(value));
