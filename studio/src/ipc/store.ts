@@ -12,8 +12,11 @@ export type StoreState = Readonly<{
  loadDispositions:readonly LoadDisposition[];loadJournalExpired:boolean;
  historicalCursor:HistoricalCursor|null;
 }>;
+// Weak ownership remembers only objects this module has deeply frozen. It
+// neither retains old snapshots nor repeatedly scans large frozen arrays.
+const frozenValues=new WeakSet<object>();
 function frozen<T>(value:T):T {
- if(value&&typeof value==='object'&&!Object.isFrozen(value)){Object.freeze(value);for(const v of Object.values(value))frozen(v);}return value;
+ if(value&&typeof value==='object'&&!frozenValues.has(value)){Object.freeze(value);frozenValues.add(value);for(const v of Object.values(value))frozen(v);}return value;
 }
 const initial=():StoreState=>frozen({session:null,document:null,epoch:0n,connection:'disconnected',status:null,statusRevision:0n,historyRevision:0n,producerOrder:0n,committedOrder:0n,expiredThrough:0n,capabilities:null,pending:[],artifact:null,live:null,history:[],cacheBytes:0,generations:[],errors:[],cursor:null,coverage:null,loadDispositions:[],loadJournalExpired:false,historicalCursor:null});
 const key=(r:ObservationDto)=>`${r.session}/${r.generation}/${r.sequence}`;
@@ -81,6 +84,7 @@ export class StudioStore {
   this.#requests.clear();this.#historicalHigh=0n;this.#set({session:h.snapshot.status.session,document:h.document,epoch:0n,connection:'connected',pending:[],cursor:null,coverage:null,historicalCursor:null,artifact:h.artifact?{id:h.artifact.artifact,revision:h.artifact.sourceRevision}:null,loadDispositions:h.loadDispositions,loadJournalExpired:h.loadJournalExpired});this.applySnapshot(h.snapshot);
  }
  #retain(records:readonly ObservationDto[]):void {
+  let live=this.#state.live;
   for(const r of records){
    if(r.session!==this.#state.session)throw new Error('Wrong record session');
    const identity=key(r),old=this.#records.get(identity);
@@ -88,9 +92,8 @@ export class StudioStore {
    const size=bytes(r);if(size>this.#maxBytes)throw new Error('Record exceeds cache');
    while(this.#records.size>=this.#maxRecords||this.#cacheBytes+size>this.#maxBytes){const first=this.#records.keys().next().value!;this.#cacheBytes-=this.#records.get(first)!.bytes;this.#records.delete(first);}
    const record=frozen(r);this.#records.set(identity,{record,bytes:size});this.#cacheBytes+=size;
-   if(record.generation===this.#state.status?.generation&&(!this.#state.live||BigInt(record.sequence)>BigInt(this.#state.live.sequence)))this.#set({live:record});
+   if(record.generation===this.#state.status?.generation&&(!live||BigInt(record.sequence)>BigInt(live.sequence)))live=record;
   }
-  const live=this.#state.live;
   this.#set({history:[...this.#records.values()].map(v=>v.record),cacheBytes:this.#cacheBytes,live:live&&this.#records.has(key(live))?live:null});
  }
  output(out:Output):void {

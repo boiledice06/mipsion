@@ -44,6 +44,8 @@ TypeScript Store는 Svelte를 import하지 않는다. backend snapshot의 실제
 
 Cache는 min(32 MiB canonical record JSON bytes, 8192 records), generation metadata128, unique subscriber32, error64×최대4 KiB, request16 및 History response2다. 반환 snapshot/중첩 record는 frozen이며 내부 Map/Set을 노출하지 않는다. 초기 subscriber 예외는 등록을 되돌리고 disposer는 idempotent다. caller가 이미 받은 결과를 별도로 보존·복제한 메모리는 외부 소유이며 Store나 Rust History retention으로 위장하지 않는다.
 
+한 observations batch의 live prefix와 cache는 한 번에 발행한다. 모듈이 깊게 동결한 값은 WeakSet으로 확인하여 큰 frozen 배열을 반복 검사하지 않는다. 약한 참조는 이전 snapshot을 소유하지 않으며 allocator/GC bookkeeping은 logical JSON cache와 별도다. 외부에서 얕게 동결한 root도 중첩 값을 동결한다. timeout 상향이나 workload 축소로 B3 검증을 대체하지 않는다.
+
 ## Assembly / single-use artifact
 
 UTF-8 source256 KiB, serialized request2 MiB, active/queued assembly1, diagnostic4 KiB+truncated flag다. 새 assembly가 수락되면 이전 unloaded artifact를 먼저 invalidation/drop한다. Load candidate가 실제 admission된 동안 새 assembly를 거부하여 추가 image/metadata replacement가 겹치지 않게 한다.

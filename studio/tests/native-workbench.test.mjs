@@ -148,10 +148,21 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       // Some native WebKitGTK builds omit custom-scheme fonts from Resource Timing.
       assert.equal(assets.declared.filter((resource) => /\.woff2$/.test(resource)).length, 2);
       assert.ok(assets.fonts.every((faces) => faces.length > 0 && faces.every((font) => font.status === 'loaded')));
-      for (const resource of [...assets.declared, ...assets.timing]) {
+      // Declared assets remain packaged-only. Batch84 additionally uses the
+      // existing CSP's local Tauri bridge; it is not an external asset origin.
+      for (const resource of assets.declared) {
         const url = new URL(resource);
         assert.equal(url.protocol, location.protocol, resource);
         assert.equal(url.host, location.host, resource);
+      }
+      const nativeCommands=new Set(['studio_connect','studio_call','studio_priority','studio_ack','plugin:__TAURI_CHANNEL__|fetch']);
+      for (const resource of assets.timing) {
+        const url=new URL(resource);
+        if ((url.protocol==='http:'&&url.host==='ipc.localhost')||(url.protocol==='ipc:'&&url.host==='localhost')) {
+          assert.ok(nativeCommands.has(decodeURIComponent(url.pathname).replace(/^\//,'')),resource);
+        } else {
+          assert.equal(url.protocol,location.protocol,resource);assert.equal(url.host,location.host,resource);
+        }
       }
       assert.equal(await execute(`
         return window.__TAURI_INTERNALS__.invoke('probe_status').then(() => false, () => true);

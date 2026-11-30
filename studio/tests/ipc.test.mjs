@@ -39,6 +39,16 @@ test('immutable Store rejects stale live mutations while retaining valid old-gen
  store.message(message({kind:'status',value:{statusRevision:d('100'),status:status('1')}},'2','1'));assert.equal(store.snapshot.status.generation,'2');
  store.control(subscribed('2'));store.message(message({kind:'status',value:{statusRevision:d('101'),status:status('3')}},'3','1'));assert.equal(store.snapshot.status.generation,'2');
 });
+test('a retained batch publishes one live prefix and deeply freezes externally shallow-frozen records',()=>{
+ const store=new StudioStore();store.connect(hello());store.control(subscribed());
+ const records=Array.from({length:64},(_,i)=>record(String(i+1)));Object.freeze(records[0]);
+ let previous=null;const live=[];const off=store.subscribe(s=>{if(s.live!==previous){previous=s.live;live.push({sequence:s.live?.sequence,retained:s.history.length});}});
+ store.message(message({kind:'observations',value:{statusRevision:d('3'),producerAsOf:status(),historyRevision:d('3'),generation:generation(),records}}));off();
+ assert.deepEqual(live,[{sequence:'64',retained:64}]);assert.equal(store.snapshot.coverage.through,'64');
+ assert.ok(Object.isFrozen(store.snapshot.history));assert.ok(Object.isFrozen(records[0].body.value.registerChanges));assert.throws(()=>records[0].body.value.pc=9);
+ const retained=store.snapshot;store.pending('pause',true);assert.equal(store.snapshot.history,retained.history);assert.equal(retained.pending.length,0);
+});
+
 test('cache capacities, subscribers and error retention remain bounded',()=>{
  const store=new StudioStore({records:2,bytes:2048});store.connect(hello());store.control(subscribed());
  for(let i=1;i<=20;i++)store.message(message({kind:'observations',value:{statusRevision:d(String(i+10)),producerAsOf:status(),historyRevision:d(String(i)),generation:generation(),records:[record(String(i))]}},String(i)));
