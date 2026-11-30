@@ -61,7 +61,7 @@ summarize unavailable spans. History revision and producer-as-of are separate.
 |---|---|
 | Available | Exact record, including an observed optional None |
 | Evicted | Retained summary confirms a recorded prefix was evicted |
-| NotRecorded | Known closed generation beyond its produced count |
+| NotRecorded | Known closed generation beyond its produced count, or fixed proven sequence-gap evidence |
 | NotYetProduced | Current producer watermark has not reached it |
 | PendingIngestion | Produced record or lifecycle metadata not committed |
 | GenerationExpired | Summary expired; recording cannot be inferred |
@@ -118,7 +118,7 @@ cargo +1.91.0 build --release --locked --manifest-path studio/src-tauri/Cargo.to
 python tools/measure_history.py --exe studio/src-tauri/target/release/examples/history_benchmark studio/history-artifacts
 ```
 
-22 History tests complement31 unchanged Worker tests: independent Core matrix,
+23 History tests complement31 unchanged Worker tests: independent Core matrix,
 cache/hazard/forward/flush/fault/unsupported, interrupt absence, four ownership
 phases × panic/allocation × marker/observation, malformed/oversized fixtures,
 capacity/wrap/u64, zero generations/128-limit, replacement failure/cancellation,

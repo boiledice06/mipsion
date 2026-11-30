@@ -79,6 +79,8 @@ def main():
         "throughput_elapsed_ms": {"/".join(k): distribution(v) for k, v in throughput.items()},
         "latency_ms": {k: distribution(v) for k, v in latency.items()},
         "capacity_stability": {k: {"rows": len(v), "last": v[-1]} for k, v in retention.items()},
+        "eviction_inclusive_10k_cycle_ms": distribution([r["operation_elapsed_ns"] / 1e6 for r in retention["million_actual_cycles"][5:]]),
+        "eviction_timing_limit": "Steady-state end-to-end 10k-cycle segments include Core, Worker, handoff, History and FIFO eviction; not an isolated causal eviction cost",
         "memory": {"samples": len(samples), "interval_seconds": .05, "max_sampled_rss_bytes": max((r[1] for r in samples), default=None), "max_os_peak_rss_bytes": max((r[2] for r in samples), default=None), "limitations": "Separate process RSS, includes sequential warmups and all workloads; allocator/OS behavior is not a total-process ceiling or long-term leak proof"},
         "workload": json.loads((out / "workload.json").read_text()),
     }

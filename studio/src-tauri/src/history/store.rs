@@ -71,6 +71,7 @@ pub(super) struct Store {
     pub session: u64,
     pub order: u64,
     pub fault: Option<Error>,
+    pub gap: Option<(u64, u64, u64)>,
 }
 impl Store {
     pub fn new(config: Config, session: u64, fixed_measured: usize) -> Result<Self, Error> {
@@ -122,6 +123,7 @@ impl Store {
             session,
             order: 0,
             fault: None,
+            gap: None,
             metrics: Metrics {
                 ring_capacity,
                 ring_bytes,
@@ -189,6 +191,27 @@ impl Store {
                     .checked_add(1)
                     .ok_or(Error::CounterExhausted)?;
                 Ok(())
+            }
+        }
+    }
+    pub fn record_fault(&mut self, error: Error, pending: Option<&SourceEvent>) {
+        self.fault = Some(error);
+        if error != Error::Ordering {
+            return;
+        }
+        if let Some(SourceEvent::Observation { order, value }) = pending
+            && Some(*order) == self.order.checked_add(1)
+            && value.session == self.session
+            && let Some(g) = self.generations.back()
+            && g.generation == value.generation
+            && let Some(expected) = g.committed.checked_add(1)
+            && value.sequence > expected
+        {
+            if let Some(revision) = self.metrics.revision.checked_add(1) {
+                self.gap = Some((g.generation, expected, value.sequence - 1));
+                self.metrics.revision = revision;
+            } else {
+                self.fault = Some(Error::CounterExhausted);
             }
         }
     }

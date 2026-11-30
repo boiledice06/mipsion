@@ -958,3 +958,46 @@ fn oversized_synthetic_record_is_rejected_before_pop_and_remains_recoverable_ups
     assert_eq!(report.pending, 0);
     assert_eq!(report.fault, Some(Error::ResourceLimit));
 }
+
+#[test]
+fn empty_history_and_synthetic_proven_sequence_gap_are_not_eviction() {
+    let _serial = SERIAL.lock().unwrap();
+    let (tx, entered) = mpsc::sync_channel(0);
+    let (release, rx) = mpsc::sync_channel(0);
+    let (mut owner, c, h) = HistorySessionOwner::test_spawn(
+        Config::default(),
+        Hook {
+            phase: Phase::BeforeTransfer,
+            minimum_order: 2,
+            panic: false,
+            entered: tx,
+            release: rx,
+        },
+    )
+    .unwrap();
+    assert_eq!(h.bounds().unwrap(), None);
+    assert_eq!(h.metrics().unwrap().accepted, 0);
+    assert_eq!(
+        h.generation(c.status().session, 1).unwrap().availability,
+        Availability::WrongGeneration
+    );
+    load(&c, false);
+    entered.recv_timeout(WAIT).unwrap();
+    run(&c, 1);
+    settled(&c);
+    c.test_source_sequence_gap();
+    release.send(()).unwrap();
+    assert_eq!(h.wait_through(u64::MAX, WAIT), Err(Error::Allocation));
+    owner.recover_ingestion().unwrap();
+    assert_eq!(h.wait_through(u64::MAX, WAIT), Err(Error::Ordering));
+    let context = h.fault_context().unwrap();
+    assert_eq!(context.pending_identity.unwrap().sequence, 2);
+    assert_eq!(context.proven_gap.unwrap().0.sequence, 1);
+    let q = h.range(request(&c, 1, 3)).unwrap();
+    assert_eq!(q.availability(1), Availability::NotRecorded);
+    assert_eq!(q.availability(3), Availability::NotYetProduced);
+    assert_eq!(h.metrics().unwrap().evicted, 0);
+    let report = owner.shutdown().unwrap();
+    assert!(!report.drained);
+    assert_eq!(report.pending, 1);
+}

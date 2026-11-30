@@ -130,14 +130,21 @@ fn history(pipeline: bool) -> u128 {
     assert!(owner.shutdown().unwrap().drained);
     ns
 }
-fn metric_row(file: &mut File, phase: &str, step: u64, c: &Controller, h: &HistoryHandle) {
+fn metric_row(
+    file: &mut File,
+    phase: &str,
+    step: u64,
+    c: &Controller,
+    h: &HistoryHandle,
+    elapsed_ns: u128,
+) {
     let m = h.metrics().unwrap();
     assert_eq!(m.accepted, m.retained as u64 + m.evicted);
     assert!(m.retained_bytes <= m.budget);
     assert!(m.worst_case_bytes <= m.budget);
     writeln!(
         file,
-        "{phase},{step},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+        "{phase},{step},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{elapsed_ns}",
         c.status().cycles.unwrap_or(0),
         c.status().generation,
         m.accepted,
@@ -188,14 +195,22 @@ fn main() {
         }
     }
     let mut memory = File::create(out.join("retention.csv")).unwrap();
-    writeln!(memory,"phase,step,actual_pipeline_cycles,generation,accepted,evicted,retained,ring_capacity,ring_bytes,nested_bytes,generation_capacity,generation_bytes,fixed_measured,retained_bytes,worst_case_bytes,produced,pending").unwrap();
+    writeln!(memory,"phase,step,actual_pipeline_cycles,generation,accepted,evicted,retained,ring_capacity,ring_bytes,nested_bytes,generation_capacity,generation_bytes,fixed_measured,retained_bytes,worst_case_bytes,produced,pending,operation_elapsed_ns").unwrap();
     let (mut owner, c, h) = HistorySessionOwner::spawn(history::Config::default()).unwrap();
     load(&c, true);
     for step in 1..=100 {
+        let start = Instant::now();
         run(&c, 10_000);
         settle(&c, &h);
         assert_eq!(c.status().cycles, Some(step * 10_000));
-        metric_row(&mut memory, "million_actual_cycles", step, &c, &h);
+        metric_row(
+            &mut memory,
+            "million_actual_cycles",
+            step,
+            &c,
+            &h,
+            start.elapsed().as_nanos(),
+        );
     }
     assert_eq!(h.metrics().unwrap().accepted, 1_000_000);
     let plateau = h.metrics().unwrap();
@@ -204,6 +219,7 @@ fn main() {
     let (mut owner, c, h) = HistorySessionOwner::spawn(history::Config::default()).unwrap();
     load(&c, true);
     for step in 1..=5000 {
+        let start = Instant::now();
         if step > 1 {
             if step % 2 == 0 {
                 c.submit(Command::Reset {
@@ -224,7 +240,14 @@ fn main() {
                 .unwrap();
         }
         if step % 50 == 0 {
-            metric_row(&mut memory, "5000_actual_generations", step, &c, &h);
+            metric_row(
+                &mut memory,
+                "5000_actual_generations",
+                step,
+                &c,
+                &h,
+                start.elapsed().as_nanos(),
+            );
         }
     }
     assert_eq!(c.status().generation, 5000);
@@ -239,10 +262,18 @@ fn main() {
     .unwrap();
     load(&c, false);
     for step in 1..=100 {
+        let start = Instant::now();
         run(&c, 1000);
         settle(&c, &h);
         if step % 10 == 0 {
-            metric_row(&mut memory, "small_budget_functional", step, &c, &h);
+            metric_row(
+                &mut memory,
+                "small_budget_functional",
+                step,
+                &c,
+                &h,
+                start.elapsed().as_nanos(),
+            );
         }
     }
     assert_eq!(h.metrics().unwrap().retained, 16);

@@ -234,6 +234,11 @@ fn classify(
     if req.session != store.session {
         return Availability::WrongSession;
     }
+    if store.gap.is_some_and(|(generation, first, last)| {
+        generation == req.generation && (first..=last).contains(&seq)
+    }) {
+        return Availability::NotRecorded;
+    }
     if req.generation > 0 && req.generation <= store.metrics.expired_through {
         return Availability::GenerationExpired;
     }
@@ -360,6 +365,12 @@ pub(super) fn range(shared: &Shared, req: RangeRequest) -> Result<QueryLease, Er
     let mut points = [u128::MAX; 10];
     points[0] = u128::from(req.first);
     points[1] = u128::from(effective_last) + 1;
+    if let Some((generation, first, last)) = store.gap
+        && generation == req.generation
+    {
+        points[5] = u128::from(first);
+        points[6] = u128::from(last) + 1;
+    }
     if let Some(g) = generation_info {
         points[2] = u128::from(g.evicted_through) + 1;
         points[3] = u128::from(g.committed) + 1;

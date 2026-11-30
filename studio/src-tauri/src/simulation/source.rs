@@ -166,6 +166,15 @@ impl Controller {
         let new = r.checked_heap_bytes().unwrap();
         g.observation_heap += new - old;
     }
+    #[cfg(test)]
+    pub(crate) fn test_source_sequence_gap(&self) {
+        lock(&self.shared.ingress)
+            .observations
+            .front_mut()
+            .unwrap()
+            .value
+            .sequence = 2;
+    }
 }
 impl HistorySource {
     pub fn claim(

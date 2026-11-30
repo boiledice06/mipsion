@@ -57,6 +57,7 @@ pub struct FaultContext {
     pub error: Option<Error>,
     pub pending_order: Option<u64>,
     pub pending_identity: Option<Identity>,
+    pub proven_gap: Option<(Identity, Identity)>,
 }
 #[derive(Debug, Clone, Copy)]
 pub struct GenerationInfo {
@@ -167,6 +168,7 @@ impl HistorySessionOwner {
             store.validate(event)?;
         }
         store.fault = None;
+        store.gap = None;
         drop(pending);
         drop(store);
         let source = match self.recovery.take() {
@@ -280,6 +282,20 @@ impl HistoryHandle {
                 .as_ref()
                 .and_then(SourceEvent::observation)
                 .map(Identity::of),
+            proven_gap: store.gap.map(|(generation, first, last)| {
+                (
+                    Identity {
+                        session: store.session,
+                        generation,
+                        sequence: first,
+                    },
+                    Identity {
+                        session: store.session,
+                        generation,
+                        sequence: last,
+                    },
+                )
+            }),
         })
     }
     pub fn range(&self, request: RangeRequest) -> Result<QueryLease, Error> {
@@ -378,7 +394,8 @@ fn start(shared: Arc<Shared>, source: HistorySource) -> Result<JoinHandle<Exit>,
             };
             if let Some(error) = fault {
                 if let Ok(mut store) = shared.store.lock() {
-                    store.fault = Some(error);
+                    let pending = shared.pending.lock().ok();
+                    store.record_fault(error, pending.as_deref().and_then(Option::as_ref));
                 }
                 shared.changed.notify_all();
             }
