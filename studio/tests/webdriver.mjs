@@ -1,6 +1,6 @@
 import { spawn,execFile } from 'node:child_process';
 import {promisify} from 'node:util';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -42,10 +42,17 @@ export async function openWebDriver(binary, artifacts) {
   driver.stderr.on('data', (line) => { log += line; });
   driver.on('error', (error) => { log += String(error); });
 
-  let session;
+  let session,appPid;
   async function close() {
     if (session) await request('/session/' + session.sessionId, undefined, 'DELETE').catch(() => {});
+    // Failure cleanup must not leave inherited pipes keeping node alive. This
+    // is never native lifecycle proof: production tests assert gracefulClose
+    // and the five-thread join before reaching this fallback.
+    let forcedCleanup=false;
+    if(appPid){const command=await readFile('/proc/'+appPid+'/cmdline').catch(()=>null);if(command?.toString().split('\0')[0]===binary){try{process.kill(appPid,'SIGTERM');forcedCleanup=true;}catch(error){if(error.code!=='ESRCH')throw error;}}}
     driver.kill();
+    driver.stdout.destroy();driver.stderr.destroy();
+    await writeFile(path.join(artifacts,'driver-cleanup.json'),JSON.stringify({forcedCleanup,pid:appPid??null,scope:'Emergency/legacy driver cleanup, never graceful production acceptance evidence'},null,2));
     await writeFile(path.join(artifacts, 'driver.log'), log);
   }
   try {
@@ -58,7 +65,7 @@ export async function openWebDriver(binary, artifacts) {
     const escaped=binary.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     const pids=(await exec('pgrep',['-f','^'+escaped+'( |$)'],{timeout:5000})).stdout.trim().split(/\s+/).map(Number);
     if(pids.length!==1||!Number.isSafeInteger(pids[0]))throw Error('Cannot identify the actual native application PID');
-    const appPid=pids[0];const alive=()=>{try{process.kill(appPid,0);return true;}catch(error){if(error.code==='ESRCH')return false;throw error;}};
+    appPid=pids[0];const alive=()=>{try{process.kill(appPid,0);return true;}catch(error){if(error.code==='ESRCH')return false;throw error;}};
     return {
       info: { transport: 'WebKitWebDriver', capabilities: session.capabilities,appPid },
       nativeState(){return {pid:appPid,alive:alive(),proofs:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_LIFECYCLE ')).map(line=>JSON.parse(line.slice(18))),join:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_JOIN '))};},

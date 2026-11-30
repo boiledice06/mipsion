@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -290,6 +290,11 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       }
       await json('responsive-results', sizes);
     });
+    const manifest=JSON.parse(await readFile('dist/.vite/manifest.json','utf8'));
+    await execute('return import(arguments[0]).then(m=>{window.qaStudio=m.studio;return true;});',['/'+manifest['src/ipc/client.ts'].file]);
+    const close=await browser.gracefulClose();const native=browser.nativeState();
+    await json('graceful-close',{close,native});assert.equal(close.forcedKill,false);
+    assert.ok(native.join.some(line=>{const j=JSON.parse(line.slice(13));return j.adapterThreadsJoined===5&&j.joinFailures===0&&j.workerState==='Closed';}));
   } finally {
     await browser.close();
   }
