@@ -13,6 +13,8 @@ export default defineConfig(({ mode }) => ({
     watch: { ignored: ['**/src-tauri/**'] },
   },
   build: {
+    manifest: true,
+    rollupOptions: mode === 'technical-probe' ? undefined : { preserveEntrySignatures: 'strict', input: { workbench: 'index.html', 'studio-client': 'src/ipc/client.ts' } },
     outDir: mode === 'technical-probe' ? '../dist-probe' : 'dist',
     emptyOutDir: true,
     target: process.env.TAURI_ENV_PLATFORM === 'windows' ? 'chrome105' : 'safari16',

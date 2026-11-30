@@ -66,6 +66,18 @@ pub struct GenerationInfo {
     pub revision: u64,
     pub producer_as_of: crate::simulation::Status,
 }
+/// A fixed coherent cutover; no lease or live machine borrow escapes.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct TransportSnapshot {
+    pub status: crate::simulation::Status,
+    pub revision: u64,
+    pub committed_order: u64,
+    pub producer_order: u64,
+    pub expired_through: u64,
+    pub fault: Option<Error>,
+    pub bounds: Option<(Identity, Identity)>,
+    pub generations: [Option<Generation>; GENERATIONS],
+}
 
 fn fixed_bytes(controller: &Controller) -> Result<usize, Error> {
     // Includes slot inline storage, mutex/condvar headers, marker allocation,
@@ -223,6 +235,30 @@ impl Drop for HistorySessionOwner {
     }
 }
 impl HistoryHandle {
+    pub(crate) fn transport_snapshot(&self) -> Result<TransportSnapshot, Error> {
+        let shared = self.shared.upgrade().ok_or(Error::SessionEnded)?;
+        let store = shared.store.lock().map_err(|_| Error::Poisoned)?;
+        let _pending = shared.pending.lock().map_err(|_| Error::Poisoned)?;
+        let source = shared.controller.history_source_snapshot();
+        let mut generations = [None; GENERATIONS];
+        for (destination, value) in generations.iter_mut().zip(&store.generations) {
+            *destination = Some(*value);
+        }
+        Ok(TransportSnapshot {
+            status: source.status,
+            revision: store.metrics.revision,
+            committed_order: store.order,
+            producer_order: source.order,
+            expired_through: store.metrics.expired_through,
+            fault: store.fault,
+            bounds: store
+                .ring
+                .front()
+                .zip(store.ring.back())
+                .map(|(a, b)| (Identity::of(a), Identity::of(b))),
+            generations,
+        })
+    }
     #[cfg(test)]
     pub(super) fn fail_query_after(&self, n: usize) {
         self.shared

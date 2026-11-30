@@ -12,7 +12,10 @@
     "build": "vite build",
     "tauri": "tauri",
     "test:probe": "node --test tests/native-probe.test.mjs",
-    "test:workbench": "node --test tests/native-workbench.test.mjs"
+    "test:workbench": "node --test tests/native-workbench.test.mjs",
+    "test:ipc": "node scripts/test-ipc.mjs",
+    "test:typed-ipc": "node --test tests/native-typed-ipc.test.mjs",
+    "test:ipc-performance": "node --test tests/native-ipc-performance.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

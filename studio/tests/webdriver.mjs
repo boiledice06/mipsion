@@ -1,9 +1,11 @@
-import { spawn } from 'node:child_process';
+import { spawn,execFile } from 'node:child_process';
+import {promisify} from 'node:util';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const endpoint = 'http://127.0.0.1:4444';
+const exec=promisify(execFile);
 const keyValues = { Tab: '\uE004', Enter: '\uE007', ArrowRight: '\uE014', ArrowDown: '\uE015',
   ArrowUp: '\uE013', Home: '\uE011', End: '\uE010' };
 
@@ -52,8 +54,30 @@ export async function openWebDriver(binary, artifacts) {
       capabilities: { alwaysMatch: { browserName: 'wry', 'tauri:options': { application: binary } } },
     }, 'POST', 65_000);
     const route = '/session/' + session.sessionId;
+    let activeHandle=await request(route+'/window');
+    const escaped=binary.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const pids=(await exec('pgrep',['-f','^'+escaped+'( |$)'],{timeout:5000})).stdout.trim().split(/\s+/).map(Number);
+    if(pids.length!==1||!Number.isSafeInteger(pids[0]))throw Error('Cannot identify the actual native application PID');
+    const appPid=pids[0];const alive=()=>{try{process.kill(appPid,0);return true;}catch(error){if(error.code==='ESRCH')return false;throw error;}};
     return {
-      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities },
+      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities,appPid },
+      nativeState(){return {pid:appPid,alive:alive(),proofs:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_LIFECYCLE ')).map(line=>JSON.parse(line.slice(18))),join:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_JOIN '))};},
+      async heap() {return {status:'NOT TESTED',reason:'WebKitWebDriver has no JSC heap measurement endpoint'};},
+      async reconnect() {
+        const oldHandle=activeHandle;
+        const handles=await until(()=>request(route+'/window/handles').catch(()=>[]),h=>!h.includes(oldHandle)&&h.length>0,20000);
+        activeHandle=handles[0];await request(route+'/window',{handle:activeHandle});
+        await until(()=>request(route+'/execute/sync',{script:'return document.readyState === "complete" && Boolean(document.querySelector(".workbench"));',args:[]}).catch(()=>false),Boolean,20000);
+        return {oldTarget:oldHandle,newTarget:activeHandle,oldTargetAbsent:true};
+      },
+      async gracefulClose() {
+        await request(route+'/execute/sync',{script:'void window.qaStudio.priority({kind:"close"}).catch(()=>{});return true;',args:[]}).catch(()=>{});
+        // Session/driver closure is not proof of application exit. The external
+        // Linux lifecycle runner must also verify the application PID vanished.
+        await until(()=>request(route+'/window/handles').catch(()=>[]),h=>h.length===0,20000);
+        await until(()=>Promise.resolve(alive()),value=>!value,20000);
+        return {nativeWindowsAbsent:true,processExitVerified:true,pid:appPid,forcedKill:false};
+      },
       execute: (script, args = []) => request(route + '/execute/sync', { script, args }),
       screenshot: () => request(route + '/screenshot'),
       async press(key) {

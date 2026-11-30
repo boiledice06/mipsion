@@ -66,3 +66,21 @@ retention, ordered generation markers, recoverable ingestion and non-Clone query
 leases. See [History contract](src-tauri/HISTORY_CONTRACT.md) for lifecycle,
 availability, allocated-capacity accounting and reproduction. The Workbench
 remains an empty session; backend tests add no production IPC or Timeline.
+
+## Typed IPC and Store (Batch 84)
+
+Batch 84 connects the real empty Rust session, bounded production IPC and a
+framework-independent Store to the existing toolbar/status bar. See
+[IPC contract](src-tauri/IPC_CONTRACT.md) for credit, artifact, cutover, native
+recovery and memory accounting. The earlier Batch82/83 descriptions above are
+their original scope; production IPC is now introduced only by Batch84.
+Editor, full Machine panels and Timeline functionality remain outside this batch.
+
+```sh
+npm run test:ipc
+cargo +1.91.0 test --locked --manifest-path src-tauri/Cargo.toml
+npm run tauri -- build --no-bundle -- --locked
+# Native CI additionally blocks outbound networking and stops Vite.
+npm run test:typed-ipc
+npm run test:ipc-performance
+```

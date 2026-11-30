@@ -85,6 +85,7 @@ export async function openWebView2(binary, artifacts, until) {
         .catch(() => []);
     }, (pages) => pages.some(isProbeTarget), 30_000);
     const target = targets.find(isProbeTarget);
+    let activeTarget = target.id;
     ws = new WebSocket(target.webSocketDebuggerUrl);
     await new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('No WebView2 debugging connection')), 10_000);
@@ -102,6 +103,7 @@ export async function openWebView2(binary, artifacts, until) {
     });
 
     function send(method, params = {}) {
+      if(ws?.readyState!==WebSocket.OPEN)return Promise.reject(new Error('Native WebView2 target is no longer open'));
       const id = ++nextId;
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
@@ -122,6 +124,24 @@ export async function openWebView2(binary, artifacts, until) {
     const version = await send('Browser.getVersion').catch(() => null);
     return {
       info: { transport: 'WebView2 CDP', url: target.url, version },
+      async heap() {return send('Runtime.getHeapUsage');},
+      nativeState() {return {pid:child.pid,exitCode:child.exitCode,signalCode:child.signalCode,proofs:nativeLog.join('').split(/\r?\n/).filter(line=>line.startsWith('MIPSION_LIFECYCLE ')).map(line=>JSON.parse(line.slice(18))),join:nativeLog.join('').split(/\r?\n/).filter(line=>line.startsWith('MIPSION_JOIN '))};},
+      async reconnect() {
+        const oldTarget=activeTarget;
+        const pages=await until(()=>fetch(`${endpoint}/json/list`,{signal:AbortSignal.timeout(750)}).then(r=>r.json()).catch(()=>[]),list=>!list.some(t=>t.id===oldTarget)&&list.some(isProbeTarget),20000);
+        const next=pages.find(isProbeTarget);activeTarget=next.id;ws?.close();ws=new WebSocket(next.webSocketDebuggerUrl);
+        await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
+        ws.addEventListener('message',({data})=>{const m=JSON.parse(data);if(m.id!==undefined){pending.get(m.id)?.(m);pending.delete(m.id);}else if(['Log.entryAdded','Runtime.exceptionThrown'].includes(m.method))logs.push(m);});
+        await send('Runtime.enable');await send('Log.enable');
+        await until(async()=>{const r=await send('Runtime.evaluate',{expression:'document.readyState === "complete" && /^https?:$/.test(location.protocol) && Boolean(document.querySelector(".workbench"))',returnByValue:true});return r.result.value;},Boolean,20000);
+        return {oldTarget,newTarget:activeTarget,oldTargetAbsent:true};
+      },
+      async gracefulClose() {
+        const command='$h=(Get-Process -Id '+child.pid+').MainWindowHandle; Add-Type -TypeDefinition \'using System; using System.Runtime.InteropServices; public static class StudioNativeClose { [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l); }\'; if (!$h -or ![StudioNativeClose]::PostMessage($h,0x10,[IntPtr]::Zero,[IntPtr]::Zero)) { throw "Cannot request native close" }';
+        await exec('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from(command,'utf16le').toString('base64')],{windowsHide:true,timeout:12000});
+        await until(()=>Promise.resolve(child.exitCode),code=>code!==null,20000);if(child.exitCode!==0)throw new Error('Nonzero native exit '+child.exitCode);
+        return {exitCode:child.exitCode,forcedKill:false};
+      },
       async execute(script, args = []) {
         const result = await send('Runtime.evaluate', {
           expression: `(function() { ${script} }).apply(null, ${JSON.stringify(args)})`,

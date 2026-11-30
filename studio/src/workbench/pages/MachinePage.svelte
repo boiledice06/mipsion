@@ -3,7 +3,7 @@
   import SelectionTabs from '../../design/components/SelectionTabs.svelte';
   import EmptyState from '../../design/components/EmptyState.svelte';
   import type { DesignFixture } from '../design-fixture';
-  let { fixture }: { fixture?: DesignFixture } = $props();
+  let { fixture, hasProgram = false }: { fixture?: DesignFixture; hasProgram?: boolean } = $props();
   const banks = ['GPR', 'HI/LO', 'CP0', 'CP1'] as const;
   let bank = $state<(typeof banks)[number]>('GPR');
   const registers = ['$zero', '$t0', '$at', '$t1', '$v0', '$t2', '$v1', '$t3', '$a0', '$t4',
@@ -39,7 +39,7 @@
       {:else}
         <div class="empty-timeline well">
           <div class="timeline-rulers"><span>Address</span><span>Bytes</span></div>
-          <EmptyState title="Memory contents unavailable" detail="No program loaded" />
+          <EmptyState title="Memory contents unavailable" detail={hasProgram ? 'Memory view unavailable' : 'No program loaded'} />
         </div>
       {/if}
     </Panel>

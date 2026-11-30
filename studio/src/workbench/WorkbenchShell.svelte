@@ -14,6 +14,8 @@
   import type { DesignFixture } from './design-fixture';
   import type { Page } from './navigation';
   import { readPreferences, savePreferences, type Preferences } from './preferences';
+  import { studio } from '../ipc/client';
+  let session = $state(studio.store.snapshot);
 
   let page = $state<Page>('workspace');
   let preferences = $state(readPreferences());
@@ -24,6 +26,8 @@
   let content: HTMLElement;
 
   onMount(() => {
+    const unsubscribe = studio.store.subscribe(value => { session = value; });
+    void studio.start().catch(() => {});
     const wide = matchMedia('(min-width: ' + t['layout.wide'] + 'px)');
     const standard = matchMedia('(min-width: ' + t['layout.standard'] + 'px)');
     const update = () => { layout = wide.matches ? 'wide' : standard.matches ? 'standard' : 'compact'; };
@@ -34,6 +38,7 @@
       void import('./design-fixture').then((module) => { fixture = module.fixture; });
     }
     return () => {
+      unsubscribe();
       wide.removeEventListener('change', update);
       standard.removeEventListener('change', update);
     };
@@ -58,12 +63,12 @@
   </div>
   <a class="skip-link" href="#workbench-main">Skip to Workbench</a>
   <TitleBar />
-  <ExecutionToolbar />
+  <ExecutionToolbar {session} />
   <div class="workbench-body">
     <ActivityBar active={page} onselect={select} />
     <main class="workbench-main" id="workbench-main" tabindex="-1" bind:this={content}>
       {#if page === 'workspace'}
-        <WorkspacePage {layout} {fixture} widths={workspaceWidths} {inspectorOpen}
+        <WorkspacePage {layout} {fixture} hasProgram={Boolean(session.status?.engine)} widths={workspaceWidths} {inspectorOpen}
           setWidth={(key, value) => { workspaceWidths[key] = value; }}
           toggleInspector={() => { inspectorOpen = !inspectorOpen; }} />
       {:else if page === 'circuit'}
@@ -71,7 +76,7 @@
       {:else if page === 'pipeline'}
         <PipelinePage sample={fixture?.source} />
       {:else if page === 'machine'}
-        <MachinePage {fixture} />
+        <MachinePage {fixture} hasProgram={Boolean(session.status?.engine)} />
       {:else if page === 'performance'}
         <PerformancePage values={fixture?.metrics} />
       {:else}
@@ -79,5 +84,5 @@
       {/if}
     </main>
   </div>
-  <StatusBar />
+  <StatusBar {session} />
 </div>

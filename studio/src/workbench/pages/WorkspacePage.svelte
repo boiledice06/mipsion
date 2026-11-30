@@ -9,11 +9,12 @@
   import MetricsCards from '../MetricsCards.svelte';
   import type { DesignFixture } from '../design-fixture';
 
-  let { layout, fixture, widths, setWidth, inspectorOpen, toggleInspector }: {
+  let { layout, fixture, widths, setWidth, inspectorOpen, toggleInspector, hasProgram = false }: {
     layout: 'wide' | 'standard' | 'compact'; fixture?: DesignFixture;
     widths: { source?: number; standardSource?: number; inspector?: number };
     setWidth: (key: 'source' | 'standardSource' | 'inspector', value: number) => void;
     inspectorOpen: boolean; toggleInspector: () => void;
+    hasProgram?: boolean;
   } = $props();
   let width = $state(0);
   let view = $state<'Source' | 'Disassembly'>('Source');
@@ -46,7 +47,7 @@
           {#each fixture.source as line, i}<li class:sample-selection={i === 3}><code>{line || ' '}</code></li>{/each}
         </ol>
       {:else}
-        <EmptyState title={view === 'Source' ? 'No source file' : 'No disassembly'} detail="No program loaded" />
+        <EmptyState title={view === 'Source' ? 'No source file' : 'No disassembly'} detail={hasProgram ? 'Source view unavailable' : 'No program loaded'} />
       {/if}
     </Panel>
   </div>
@@ -73,7 +74,7 @@
     </Panel>
   </div>
   <div class="timeline-cell panel-cell">
-    <Panel title="Pipeline Timeline"><TimelineShell sample={fixture?.source} /></Panel>
+    <Panel title="Pipeline Timeline"><TimelineShell sample={fixture?.source} {hasProgram} /></Panel>
   </div>
   {#if isWide}
     <div class="workspace-split-secondary">

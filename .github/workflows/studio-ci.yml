@@ -40,6 +40,10 @@ jobs:
         run: npm run check
       - name: Validate canonical tokens
         run: npm run tokens:check
+      - name: Verify generated typed IPC schemas and cross-language goldens
+        run: python ../tools/generate_ipc_dto.py --check
+      - name: Framework-independent Store and strict protocol tests
+        run: npm run test:ipc
       - name: Format
         run: cargo +1.91.0 fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - name: Workbench Rust Debug
@@ -52,6 +56,8 @@ jobs:
         run: cargo +1.91.0 test --release --locked --features batch79-probe --manifest-path src-tauri/Cargo.toml
       - name: Studio Rust Clippy
         run: cargo +1.91.0 clippy --locked --features batch79-probe --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
+      - name: Production Studio Rust Clippy
+        run: cargo +1.91.0 clippy --locked --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
       - name: Studio locked dependency tree
         run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
       - name: Batch 82 Release worker stress and measurements
@@ -69,6 +75,10 @@ jobs:
         run: npm run tauri -- build --no-bundle -- --locked
         env:
           RUSTUP_TOOLCHAIN: 1.91.0
+      - name: Batch 84 Release serialization and equivalent paced B2 baseline
+        run: |
+          cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example ipc_serialization_benchmark
+          python ../tools/measure_ipc.py --exe src-tauri/target/release/examples/ipc_serialization_benchmark ipc-serialization-artifacts
       - name: Linux native Workbench smoke in loopback namespace
         if: runner.os == 'Linux'
         run: bash tests/linux-ci.sh workbench
@@ -76,6 +86,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ./tests/windows-ci.ps1 -Kind workbench
+      - name: Linux native typed IPC and Store validation
+        if: runner.os == 'Linux'
+        run: bash tests/linux-ci.sh typed-ipc
+      - name: Windows native typed IPC and Store validation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/windows-ci.ps1 -Kind typed-ipc
+      - name: Linux native B3 and sustained resource measurements
+        if: runner.os == 'Linux'
+        run: bash tests/linux-ci.sh ipc-performance
+      - name: Windows native B3 and sustained resource measurements
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/windows-ci.ps1 -Kind ipc-performance
       - name: Build isolated Batch 79 probe
         if: success() || failure()
         id: build-probe
@@ -98,4 +122,7 @@ jobs:
             studio/workbench-artifacts/
             studio/worker-artifacts/
             studio/history-artifacts/
+            studio/typed-ipc-artifacts/
+            studio/ipc-performance-artifacts/
+            studio/ipc-serialization-artifacts/
           if-no-files-found: warn

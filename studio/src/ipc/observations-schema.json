@@ -1,0 +1,1623 @@
+{
+  "InstructionSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "sequence": {
+        "type": "decimal"
+      },
+      "pc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "physicalAddress": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "word": {
+        "type": "variant",
+        "variants": {
+          "ok": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "err": {
+            "type": "ref",
+            "name": "FaultSnapshotDto"
+          }
+        }
+      },
+      "inDelaySlot": {
+        "type": "boolean"
+      }
+    }
+  },
+  "FaultSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "exception": {
+        "type": "ref",
+        "name": "ExceptionDto"
+      },
+      "badAddress": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      }
+    }
+  },
+  "DecodedInputsDto": {
+    "type": "object",
+    "fields": {
+      "sourceRegisters": {
+        "type": "array",
+        "length": 2,
+        "item": {
+          "type": "optional",
+          "item": {
+            "type": "integer",
+            "max": 255
+          }
+        }
+      },
+      "registerValues": {
+        "type": "array",
+        "length": 2,
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "destination": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 255
+        }
+      }
+    }
+  },
+  "IssuedSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "instruction": {
+        "type": "ref",
+        "name": "InstructionSnapshotDto"
+      },
+      "inputs": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "DecodedInputsDto"
+        }
+      },
+      "readyEffect": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "StageEffectDto"
+        }
+      }
+    }
+  },
+  "AluSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "lhs": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "rhs": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "result": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      }
+    }
+  },
+  "StageAddressDto": {
+    "type": "variant",
+    "variants": {
+      "virtual": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "physical": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "StageEffectDto": {
+    "type": "variant",
+    "variants": {
+      "register": {
+        "type": "object",
+        "fields": {
+          "register": {
+            "type": "integer",
+            "max": 255
+          },
+          "value": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "load": {
+        "type": "object",
+        "fields": {
+          "register": {
+            "type": "integer",
+            "max": 255
+          },
+          "virtualAddress": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "bytes": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "signed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "store": {
+        "type": "object",
+        "fields": {
+          "address": {
+            "type": "ref",
+            "name": "StageAddressDto"
+          },
+          "bytes": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "value": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "control": {
+        "type": "object",
+        "fields": {
+          "redirect": {
+            "type": "ref",
+            "name": "RedirectDto"
+          },
+          "link": {
+            "type": "optional",
+            "item": {
+              "type": "tuple",
+              "items": [
+                {
+                  "type": "integer",
+                  "max": 255
+                },
+                {
+                  "type": "integer",
+                  "max": 4294967295
+                }
+              ]
+            }
+          }
+        }
+      },
+      "fault": {
+        "type": "ref",
+        "name": "FaultSnapshotDto"
+      },
+      "unsupported": {
+        "type": "object",
+        "fields": {
+          "mnemonic": {
+            "type": "optional",
+            "item": {
+              "type": "string",
+              "max": 256
+            }
+          }
+        }
+      }
+    }
+  },
+  "ExecuteSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "instruction": {
+        "type": "ref",
+        "name": "InstructionSnapshotDto"
+      },
+      "effect": {
+        "type": "ref",
+        "name": "StageEffectDto"
+      },
+      "alu": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "AluSnapshotDto"
+        }
+      }
+    }
+  },
+  "PreparedSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "instruction": {
+        "type": "ref",
+        "name": "InstructionSnapshotDto"
+      },
+      "effect": {
+        "type": "ref",
+        "name": "StageEffectDto"
+      }
+    }
+  },
+  "Cp0SnapshotDto": {
+    "type": "object",
+    "fields": {
+      "status": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "cause": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "epc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "badVaddr": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "count": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "PipelineSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "statistics": {
+        "type": "ref",
+        "name": "PipelineStatisticsDto"
+      },
+      "architecturalPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "architecturalNextPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "cp0": {
+        "type": "ref",
+        "name": "Cp0SnapshotDto"
+      },
+      "fetchPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "fetchEnabled": {
+        "type": "boolean"
+      },
+      "targetAfterDelaySlot": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "stopped": {
+        "type": "boolean"
+      },
+      "ifId": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "InstructionSnapshotDto"
+        }
+      },
+      "idEx": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "IssuedSnapshotDto"
+        }
+      },
+      "exMem": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "ExecuteSnapshotDto"
+        }
+      },
+      "memWb": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "PreparedSnapshotDto"
+        }
+      },
+      "pendingFetch": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "PendingInstructionDto"
+        }
+      },
+      "pendingMemory": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "PendingPreparedDto"
+        }
+      }
+    }
+  },
+  "MemoryRequestDto": {
+    "type": "object",
+    "fields": {
+      "instruction": {
+        "type": "ref",
+        "name": "InstructionSnapshotDto"
+      },
+      "kind": {
+        "type": "ref",
+        "name": "CacheAccessDto"
+      },
+      "virtualAddress": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "physicalAddress": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "bytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "readValue": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      }
+    }
+  },
+  "CommittedWriteDto": {
+    "type": "variant",
+    "variants": {
+      "register": {
+        "type": "object",
+        "fields": {
+          "register": {
+            "type": "integer",
+            "max": 255
+          },
+          "before": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "after": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "memory": {
+        "type": "object",
+        "fields": {
+          "physicalAddress": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "bytes": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "before": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "after": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      }
+    }
+  },
+  "CycleObservationDto": {
+    "type": "object",
+    "fields": {
+      "event": {
+        "type": "ref",
+        "name": "CycleEventDto"
+      },
+      "snapshot": {
+        "type": "ref",
+        "name": "PipelineSnapshotDto"
+      },
+      "executed": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "ExecuteSnapshotDto"
+        }
+      },
+      "writebackInstruction": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "InstructionSnapshotDto"
+        }
+      },
+      "committedWrite": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CommittedWriteDto"
+        }
+      },
+      "memoryRequest": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "MemoryRequestDto"
+        }
+      },
+      "instructionCacheLine": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheLineLocationDto"
+        }
+      },
+      "dataCacheLine": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheLineLocationDto"
+        }
+      },
+      "invalidatedLine": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheLineLocationDto"
+        }
+      }
+    }
+  },
+  "PipelineRegistersDto": {
+    "type": "object",
+    "fields": {
+      "ifId": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "idEx": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "exMem": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "memWb": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      }
+    }
+  },
+  "StallDto": {
+    "type": "variant",
+    "variants": {
+      "registerDependency": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "register": {
+            "type": "integer",
+            "max": 255
+          }
+        }
+      },
+      "loadUse": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "register": {
+            "type": "integer",
+            "max": 255
+          }
+        }
+      },
+      "instructionMemory": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "dataMemory": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      }
+    }
+  },
+  "WritebackDto": {
+    "type": "variant",
+    "variants": {
+      "retired": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "word": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "exception": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "exception": {
+            "type": "ref",
+            "name": "ExceptionDto"
+          },
+          "epc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "inDelaySlot": {
+            "type": "boolean"
+          }
+        }
+      },
+      "unsupported": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "word": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "mnemonic": {
+            "type": "optional",
+            "item": {
+              "type": "string",
+              "max": 256
+            }
+          }
+        }
+      }
+    }
+  },
+  "RedirectDto": {
+    "type": "object",
+    "fields": {
+      "branchPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "delaySlot": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "target": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "taken": {
+        "type": "boolean"
+      }
+    }
+  },
+  "CachePortDto": {
+    "type": "variant",
+    "variants": {
+      "instruction": null,
+      "data": null
+    }
+  },
+  "CacheEventDto": {
+    "type": "object",
+    "fields": {
+      "port": {
+        "type": "ref",
+        "name": "CachePortDto"
+      },
+      "kind": {
+        "type": "ref",
+        "name": "CacheAccessDto"
+      },
+      "address": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "result": {
+        "type": "ref",
+        "name": "AccessResultDto"
+      },
+      "latency": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "ForwardingSourceDto": {
+    "type": "variant",
+    "variants": {
+      "exMem": null,
+      "memWb": null
+    }
+  },
+  "ForwardedDto": {
+    "type": "object",
+    "fields": {
+      "pc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "operand": {
+        "type": "integer",
+        "max": 255
+      },
+      "register": {
+        "type": "integer",
+        "max": 255
+      },
+      "value": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "source": {
+        "type": "ref",
+        "name": "ForwardingSourceDto"
+      }
+    }
+  },
+  "CycleEventDto": {
+    "type": "object",
+    "fields": {
+      "cycle": {
+        "type": "decimal"
+      },
+      "registers": {
+        "type": "ref",
+        "name": "PipelineRegistersDto"
+      },
+      "fetched": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "writeback": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "WritebackDto"
+        }
+      },
+      "stall": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "StallDto"
+        }
+      },
+      "redirect": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "RedirectDto"
+        }
+      },
+      "instructionCache": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheEventDto"
+        }
+      },
+      "dataCache": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheEventDto"
+        }
+      },
+      "invalidatedInstructionLine": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "forwarded": {
+        "type": "array",
+        "length": 2,
+        "item": {
+          "type": "optional",
+          "item": {
+            "type": "ref",
+            "name": "ForwardedDto"
+          }
+        }
+      },
+      "flushed": {
+        "type": "boolean"
+      }
+    }
+  },
+  "PipelineStatisticsDto": {
+    "type": "object",
+    "fields": {
+      "cycles": {
+        "type": "decimal"
+      },
+      "retired": {
+        "type": "decimal"
+      },
+      "instructionCache": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheStatsDto"
+        }
+      },
+      "dataCache": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "CacheStatsDto"
+        }
+      }
+    }
+  },
+  "CacheStatsDto": {
+    "type": "object",
+    "fields": {
+      "reads": {
+        "type": "decimal"
+      },
+      "writes": {
+        "type": "decimal"
+      },
+      "hits": {
+        "type": "decimal"
+      },
+      "misses": {
+        "type": "decimal"
+      },
+      "evictions": {
+        "type": "decimal"
+      },
+      "invalidations": {
+        "type": "decimal"
+      }
+    }
+  },
+  "CacheAccessDto": {
+    "type": "variant",
+    "variants": {
+      "read": null,
+      "write": null
+    }
+  },
+  "AccessResultDto": {
+    "type": "variant",
+    "variants": {
+      "hit": null,
+      "miss": {
+        "type": "object",
+        "fields": {
+          "evicted": {
+            "type": "optional",
+            "item": {
+              "type": "integer",
+              "max": 4294967295
+            }
+          }
+        }
+      }
+    }
+  },
+  "AddressPartsDto": {
+    "type": "object",
+    "fields": {
+      "tag": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "set": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "offset": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "lineBase": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "LineStateDto": {
+    "type": "object",
+    "fields": {
+      "valid": {
+        "type": "boolean"
+      },
+      "dirty": {
+        "type": "boolean"
+      },
+      "tag": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "CacheLineLocationDto": {
+    "type": "object",
+    "fields": {
+      "parts": {
+        "type": "ref",
+        "name": "AddressPartsDto"
+      },
+      "way": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "state": {
+        "type": "ref",
+        "name": "LineStateDto"
+      }
+    }
+  },
+  "ExceptionDto": {
+    "type": "variant",
+    "variants": {
+      "interrupt": null,
+      "tlbModified": null,
+      "tlbRefillLoad": null,
+      "tlbRefillStore": null,
+      "tlbInvalidLoad": null,
+      "tlbInvalidStore": null,
+      "addressErrorLoad": null,
+      "addressErrorStore": null,
+      "syscall": null,
+      "breakpoint": null,
+      "reservedInstruction": null,
+      "coprocessorUnusable": {
+        "type": "integer",
+        "max": 255
+      },
+      "overflow": null,
+      "trap": null,
+      "floatingPoint": null,
+      "machineCheck": null,
+      "instructionBusError": null,
+      "dataBusError": null
+    }
+  },
+  "TlbEntryDto": {
+    "type": "object",
+    "fields": {
+      "entryHi": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "entryLo0": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "entryLo1": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "pageMask": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "CpuSnapshotDto": {
+    "type": "object",
+    "fields": {
+      "pc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "gpr": {
+        "type": "array",
+        "length": 32,
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "hi": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "lo": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "exceptionCount": {
+        "type": "decimal"
+      }
+    }
+  },
+  "RegisterChangeDto": {
+    "type": "object",
+    "fields": {
+      "index": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "before": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "after": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "ValueChangeDto": {
+    "type": "object",
+    "fields": {
+      "before": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "after": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "TraceExceptionDto": {
+    "type": "object",
+    "fields": {
+      "code": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "epc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "inDelaySlot": {
+        "type": "boolean"
+      }
+    }
+  },
+  "TraceEventDto": {
+    "type": "object",
+    "fields": {
+      "step": {
+        "type": "decimal"
+      },
+      "pc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "nextPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "instruction": {
+        "type": "optional",
+        "item": {
+          "type": "integer",
+          "max": 4294967295
+        }
+      },
+      "mnemonic": {
+        "type": "optional",
+        "item": {
+          "type": "string",
+          "max": 256
+        }
+      },
+      "registerChanges": {
+        "type": "array",
+        "max": 32,
+        "item": {
+          "type": "ref",
+          "name": "RegisterChangeDto"
+        }
+      },
+      "hiChange": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "ValueChangeDto"
+        }
+      },
+      "loChange": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "ValueChangeDto"
+        }
+      },
+      "exception": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "TraceExceptionDto"
+        }
+      }
+    }
+  },
+  "ArchitectureDto": {
+    "type": "object",
+    "fields": {
+      "cpu": {
+        "type": "ref",
+        "name": "CpuSnapshotDto"
+      },
+      "nextPc": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "cp0Registers": {
+        "type": "array",
+        "length": 32,
+        "item": {
+          "type": "array",
+          "length": 8,
+          "item": {
+            "type": "optional",
+            "item": {
+              "type": "integer",
+              "max": 4294967295
+            }
+          }
+        }
+      },
+      "tlb": {
+        "type": "array",
+        "length": 32,
+        "item": {
+          "type": "optional",
+          "item": {
+            "type": "ref",
+            "name": "TlbEntryDto"
+          }
+        }
+      },
+      "cp1Raw": {
+        "type": "array",
+        "length": 32,
+        "item": {
+          "type": "decimal"
+        }
+      },
+      "fir": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "fcsr": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "halted": {
+        "type": "boolean"
+      }
+    }
+  },
+  "InspectionDto": {
+    "type": "object",
+    "fields": {
+      "architecture": {
+        "type": "ref",
+        "name": "ArchitectureDto"
+      },
+      "pipeline": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "PipelineSnapshotDto"
+        }
+      },
+      "statistics": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "PipelineStatisticsDto"
+        }
+      },
+      "memoryAddress": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "memory": {
+        "type": "array",
+        "max": 4096,
+        "item": {
+          "type": "integer",
+          "max": 255
+        }
+      },
+      "revisions": {
+        "type": "ref",
+        "name": "RevisionTagsDto"
+      }
+    }
+  },
+  "RevisionTagsDto": {
+    "type": "object",
+    "fields": {
+      "source": {
+        "type": "optional",
+        "item": {
+          "type": "decimal"
+        }
+      },
+      "assembled": {
+        "type": "optional",
+        "item": {
+          "type": "decimal"
+        }
+      }
+    }
+  },
+  "EngineKindDto": {
+    "type": "variant",
+    "variants": {
+      "functional": null,
+      "pipeline": null
+    }
+  },
+  "StateDto": {
+    "type": "variant",
+    "variants": {
+      "empty": null,
+      "ready": null,
+      "running": null,
+      "paused": null,
+      "halted": null,
+      "unsupported": null,
+      "faulted": null,
+      "shuttingDown": null,
+      "closed": null
+    }
+  },
+  "FlowDto": {
+    "type": "variant",
+    "variants": {
+      "idle": null,
+      "executing": null,
+      "waitingForObservation": null
+    }
+  },
+  "StopReasonDto": {
+    "type": "variant",
+    "variants": {
+      "userPause": null,
+      "stepComplete": null,
+      "executionLimit": null,
+      "breakpoint": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "dynamicSequence": {
+            "type": "optional",
+            "item": {
+              "type": "decimal"
+            }
+          }
+        }
+      },
+      "guestException": {
+        "type": "object",
+        "fields": {
+          "code": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "epc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "inDelaySlot": {
+            "type": "boolean"
+          }
+        }
+      },
+      "guestHalt": null,
+      "unsupportedInstruction": {
+        "type": "object",
+        "fields": {
+          "pc": {
+            "type": "integer",
+            "max": 4294967295
+          },
+          "word": {
+            "type": "integer",
+            "max": 4294967295
+          }
+        }
+      },
+      "cancellation": null,
+      "observationConsumerDisconnected": null,
+      "backendError": null,
+      "counterExhausted": null,
+      "shutdown": null
+    }
+  },
+  "CapabilitiesDto": {
+    "type": "object",
+    "fields": {
+      "instructionStep": {
+        "type": "boolean"
+      },
+      "cycleStep": {
+        "type": "boolean"
+      },
+      "pipelineObservations": {
+        "type": "boolean"
+      },
+      "retirementCount": {
+        "type": "boolean"
+      },
+      "addressBreakpoints": {
+        "type": "boolean"
+      }
+    }
+  },
+  "StatusDto": {
+    "type": "object",
+    "fields": {
+      "session": {
+        "type": "decimal"
+      },
+      "generation": {
+        "type": "decimal"
+      },
+      "loadedRevision": {
+        "type": "decimal"
+      },
+      "state": {
+        "type": "ref",
+        "name": "StateDto"
+      },
+      "flow": {
+        "type": "ref",
+        "name": "FlowDto"
+      },
+      "stop": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "StopReasonDto"
+        }
+      },
+      "engine": {
+        "type": "optional",
+        "item": {
+          "type": "ref",
+          "name": "EngineKindDto"
+        }
+      },
+      "boundaries": {
+        "type": "decimal"
+      },
+      "observations": {
+        "type": "decimal"
+      },
+      "cycles": {
+        "type": "optional",
+        "item": {
+          "type": "decimal"
+        }
+      },
+      "retired": {
+        "type": "optional",
+        "item": {
+          "type": "decimal"
+        }
+      }
+    }
+  },
+  "ObservationBodyDto": {
+    "type": "variant",
+    "variants": {
+      "functional": {
+        "type": "ref",
+        "name": "TraceEventDto"
+      },
+      "pipeline": {
+        "type": "ref",
+        "name": "CycleObservationDto"
+      }
+    }
+  },
+  "ObservationDto": {
+    "type": "object",
+    "fields": {
+      "session": {
+        "type": "decimal"
+      },
+      "generation": {
+        "type": "decimal"
+      },
+      "sequence": {
+        "type": "decimal"
+      },
+      "body": {
+        "type": "ref",
+        "name": "ObservationBodyDto"
+      }
+    }
+  },
+  "IdentityDto": {
+    "type": "object",
+    "fields": {
+      "session": {
+        "type": "decimal"
+      },
+      "generation": {
+        "type": "decimal"
+      },
+      "sequence": {
+        "type": "decimal"
+      }
+    }
+  },
+  "GenerationDto": {
+    "type": "object",
+    "fields": {
+      "session": {
+        "type": "decimal"
+      },
+      "generation": {
+        "type": "decimal"
+      },
+      "loadedRevision": {
+        "type": "decimal"
+      },
+      "engine": {
+        "type": "ref",
+        "name": "EngineKindDto"
+      },
+      "committed": {
+        "type": "decimal"
+      },
+      "finalSequence": {
+        "type": "optional",
+        "item": {
+          "type": "decimal"
+        }
+      },
+      "evictedThrough": {
+        "type": "decimal"
+      }
+    }
+  },
+  "MetricsDto": {
+    "type": "object",
+    "fields": {
+      "accepted": {
+        "type": "decimal"
+      },
+      "evicted": {
+        "type": "decimal"
+      },
+      "retained": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "revision": {
+        "type": "decimal"
+      },
+      "expiredThrough": {
+        "type": "decimal"
+      },
+      "ringCapacity": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "ringBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "nestedBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "nestedHighWater": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "generationCapacity": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "generationBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "fixedMeasured": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "fixedReserved": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "retainedBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "worstCaseBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "budget": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "pendingNestedBytes": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "pendingRecords": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "pendingObservations": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "queuedRecords": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "queuedMarkers": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "produced": {
+        "type": "decimal"
+      },
+      "producerOrder": {
+        "type": "decimal"
+      },
+      "queryLeases": {
+        "type": "integer",
+        "max": 4294967295
+      },
+      "queryReservedBytes": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "AvailabilityDto": {
+    "type": "variant",
+    "variants": {
+      "available": null,
+      "evicted": null,
+      "notRecorded": null,
+      "notYetProduced": null,
+      "pendingIngestion": null,
+      "wrongSession": null,
+      "wrongGeneration": null,
+      "generationExpired": null,
+      "unsupportedByEngine": null,
+      "historicalFieldUnavailable": null
+    }
+  },
+  "GapDto": {
+    "type": "object",
+    "fields": {
+      "first": {
+        "type": "decimal"
+      },
+      "last": {
+        "type": "decimal"
+      },
+      "availability": {
+        "type": "ref",
+        "name": "AvailabilityDto"
+      }
+    }
+  },
+  "PendingInstructionDto": {
+    "type": "object",
+    "fields": {
+      "entry": {
+        "type": "ref",
+        "name": "InstructionSnapshotDto"
+      },
+      "cyclesRemaining": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  },
+  "PendingPreparedDto": {
+    "type": "object",
+    "fields": {
+      "entry": {
+        "type": "ref",
+        "name": "PreparedSnapshotDto"
+      },
+      "cyclesRemaining": {
+        "type": "integer",
+        "max": 4294967295
+      }
+    }
+  }
+}

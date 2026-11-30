@@ -9,7 +9,9 @@ export MIPSION_PROBE_BINARY="$PWD/src-tauri/target/release/mipsion-studio-probe"
 case "${1:-probe}" in
   probe) test_kind=probe ;;
   workbench) test_kind=workbench ;;
-  *) echo 'Expected probe or workbench' >&2; exit 2 ;;
+  typed-ipc) test_kind=typed-ipc ;;
+  ipc-performance) test_kind=ipc-performance ;;
+  *) echo 'Expected probe, workbench or typed-ipc' >&2; exit 2 ;;
 esac
 export MIPSION_PROBE_ARTIFACTS="$PWD/$test_kind-artifacts"
 export MIPSION_PROBE_NETWORK_MODE="Linux network namespace with loopback only, Xvfb"

@@ -1,6 +1,6 @@
 <script lang="ts">
   import EmptyState from '../design/components/EmptyState.svelte';
-  let { sample, wide = false }: { sample?: readonly string[]; wide?: boolean } = $props();
+  let { sample, wide = false, hasProgram = false }: { sample?: readonly string[]; wide?: boolean; hasProgram?: boolean } = $props();
   const stages = ['IF', 'ID', 'EX', 'MEM', 'WB'];
 </script>
 {#if sample}
@@ -24,6 +24,6 @@
 {:else}
   <div class="empty-timeline well">
     <div class="timeline-rulers"><span>Instruction</span><span>Cycles</span></div>
-    <EmptyState title="No trace available" detail="No program loaded" />
+    <EmptyState title="No trace available" detail={hasProgram ? 'Timeline view unavailable' : 'No program loaded'} />
   </div>
 {/if}

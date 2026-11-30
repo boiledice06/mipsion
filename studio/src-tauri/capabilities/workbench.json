@@ -1,6 +1,6 @@
 {
   "identifier": "workbench",
-  "description": "The Workbench requires no Tauri command permissions.",
-  "windows": ["workbench"],
-  "permissions": []
+  "description": "Only four bounded Studio IPC entry points; each checks the active native document identity.",
+  "windows": ["workbench", "workbench-*"],
+  "permissions": ["allow-studio-connect", "allow-studio-call", "allow-studio-priority", "allow-studio-ack"]
 }

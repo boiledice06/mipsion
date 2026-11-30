@@ -1,4 +1,5 @@
 //! All fixture programs and injected failures below are technical test content.
+use super::TEST_SERIAL as SERIAL;
 use super::ingest::{Hook, Phase};
 use super::*;
 use crate::simulation::{
@@ -12,11 +13,7 @@ use mipsion::{
     pipeline::{Pipeline, PipelineOptions},
     trace::{CpuSnapshot, RegisterChange, TraceEvent},
 };
-use std::{
-    sync::{Mutex, mpsc},
-    time::Duration,
-};
-static SERIAL: Mutex<()> = Mutex::new(());
+use std::{sync::mpsc, time::Duration};
 const WAIT: Duration = Duration::from_secs(20);
 const PROGRAM: &str = "loop: addiu $t0,$t0,1\nsw $t0,256($zero)\nlw $t1,256($zero)\nb loop\nnop";
 fn seed() -> Cpu {

@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('probe', 'workbench')] [string]$Kind = 'probe',
+    [ValidateSet('probe', 'workbench', 'typed-ipc', 'ipc-performance')] [string]$Kind = 'probe',
     [string]$Binary = 'src-tauri/target/release/mipsion-studio-probe.exe',
     [string]$Artifacts,
     [switch]$Hardware

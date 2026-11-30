@@ -351,64 +351,82 @@ impl Drop for WorkerOwner {
 
 impl Controller {
     pub fn submit(&self, command: Command) -> Result<Ticket, Error> {
-        command.validate_payload()?;
-        let mut g = lock(&self.shared.ingress);
-        if g.status.session != self.session {
-            return Err(Error::WrongSession);
-        }
-        if g.failed {
-            return Err(Error::BackendFailure);
-        }
-        if g.closed {
-            return Err(Error::Closed);
-        }
-        if g.queue.len() == Limits::COMMANDS
-            || self.shared.replies.load(Ordering::Acquire) == Limits::REPLIES
-        {
-            return Err(Error::Busy);
-        }
-        let Some(id) = g.next_command.checked_add(1).filter(|id| *id < u64::MAX) else {
-            g.exhausted = true;
-            self.shared.changed.notify_all();
-            return Err(Error::CounterExhausted);
-        };
-        let replacement = if matches!(&command, Command::Load { .. }) {
-            self.shared
-                .replacement
-                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-                .map_err(|_| Error::Busy)?;
-            Some(ReplacementPermit(self.shared.replacement.clone()))
-        } else {
-            None
-        };
-        g.next_command = id;
-        let used = self.shared.replies.fetch_add(1, Ordering::AcqRel) + 1;
-        let slot = Arc::new(ReplySlot {
-            result: Completion::new(),
-            _permit: Permit {
-                used: self.shared.replies.clone(),
-                released: AtomicBool::new(false),
-            },
-        });
-        let generation = command.generation();
-        #[cfg(test)]
-        let completion_gate = g.completion_gate.take();
-        g.queue.push_back(Envelope {
-            id,
-            command,
-            slot: slot.clone(),
+        self.submit_owned(command)
+            .map_err(|(error, _command)| error)
+    }
+    /// IPC artifact ownership changes only at the existing queue admission.
+    /// Pre-admission errors return the exact owned payload to its caller.
+    // Rejection returns the exact owned payload without allocating a Box.
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn submit_owned(&self, command: Command) -> Result<Ticket, (Error, Command)> {
+        let mut retained = Some(command);
+        let result = (|| {
+            let command = retained.as_ref().expect("payload before admission");
+            command.validate_payload()?;
+            let mut g = lock(&self.shared.ingress);
+            if g.status.session != self.session {
+                return Err(Error::WrongSession);
+            }
+            if g.failed {
+                return Err(Error::BackendFailure);
+            }
+            if g.closed {
+                return Err(Error::Closed);
+            }
+            if g.queue.len() == Limits::COMMANDS
+                || self.shared.replies.load(Ordering::Acquire) == Limits::REPLIES
+            {
+                return Err(Error::Busy);
+            }
+            let Some(id) = g.next_command.checked_add(1).filter(|id| *id < u64::MAX) else {
+                g.exhausted = true;
+                self.shared.changed.notify_all();
+                return Err(Error::CounterExhausted);
+            };
+            let replacement = if matches!(command, Command::Load { .. }) {
+                self.shared
+                    .replacement
+                    .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                    .map_err(|_| Error::Busy)?;
+                Some(ReplacementPermit(self.shared.replacement.clone()))
+            } else {
+                None
+            };
+            g.next_command = id;
+            let used = self.shared.replies.fetch_add(1, Ordering::AcqRel) + 1;
+            let slot = Arc::new(ReplySlot {
+                result: Completion::new(),
+                _permit: Permit {
+                    used: self.shared.replies.clone(),
+                    released: AtomicBool::new(false),
+                },
+            });
+            let generation = command.generation();
             #[cfg(test)]
-            completion_gate,
-            _replacement: replacement,
-        });
-        g.metrics.command_high_water = g.metrics.command_high_water.max(g.queue.len());
-        g.metrics.reply_high_water = g.metrics.reply_high_water.max(used);
-        self.shared.changed.notify_all();
-        Ok(Ticket {
-            id,
-            session: self.session,
-            generation,
-            slot,
+            let completion_gate = g.completion_gate.take();
+            g.queue.push_back(Envelope {
+                id,
+                command: retained.take().expect("single admission"),
+                slot: slot.clone(),
+                #[cfg(test)]
+                completion_gate,
+                _replacement: replacement,
+            });
+            g.metrics.command_high_water = g.metrics.command_high_water.max(g.queue.len());
+            g.metrics.reply_high_water = g.metrics.reply_high_water.max(used);
+            self.shared.changed.notify_all();
+            Ok(Ticket {
+                id,
+                session: self.session,
+                generation,
+                slot,
+            })
+        })();
+        result.map_err(|error| {
+            (
+                error,
+                retained.expect("rejection precedes queue publication"),
+            )
         })
     }
     pub fn status(&self) -> Status {

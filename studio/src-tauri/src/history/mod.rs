@@ -4,9 +4,12 @@ mod query;
 mod store;
 #[cfg(test)]
 mod tests;
+pub(crate) use ingest::TransportSnapshot;
 pub use ingest::{
     FaultContext, GenerationInfo, HistoryHandle, HistorySessionOwner, ShutdownReport,
 };
+#[cfg(test)]
+pub(crate) static TEST_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub use query::{Availability, Field, FieldValue, Gap, QueryLease, RangeRequest};
 pub use store::{Config, Generation, Identity, Metrics};
 
