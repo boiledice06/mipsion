@@ -1218,3 +1218,88 @@ fn pipeline_instruction_step_cancels_under_full_observation_backpressure() {
     assert_eq!(inspect(&c), frozen);
     owner.shutdown().unwrap();
 }
+
+#[test]
+fn terminal_load_completion_releases_replacement_before_publisher_frame_returns() {
+    // Hold the publisher immediately after terminal publication, before its
+    // Envelope/Arc can drop. Receiving the reply must already permit next Load.
+    for expected in [Ok(()), Err(Error::StaleGeneration), Err(Error::Allocation)] {
+        let (mut owner, c, _reader) = WorkerOwner::spawn().unwrap();
+        load(&c, spec(LOOP, EngineConfig::Functional));
+        let (entered, ready) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        c.test_completion_gate(entered, wait);
+        let candidate_release = if expected == Err(Error::Allocation) {
+            let (entered, ready) = mpsc::sync_channel(1);
+            let (release, wait) = mpsc::sync_channel(1);
+            c.test_candidate_gate(entered, wait, true);
+            Some((ready, release))
+        } else {
+            None
+        };
+        let generation = if expected == Err(Error::StaleGeneration) {
+            0
+        } else {
+            1
+        };
+        let first = c
+            .submit(Command::Load {
+                expected_generation: generation,
+                spec: spec("nop", EngineConfig::Functional),
+            })
+            .unwrap();
+        if let Some((ready, release)) = candidate_release {
+            ready.recv_timeout(WAIT).unwrap();
+            release.send(()).unwrap();
+        }
+        ready.recv_timeout(WAIT).unwrap();
+        assert_eq!(first.wait().map(|_| ()), expected);
+        assert!(!c.test_replacement_active());
+        let next = c
+            .submit(Command::Load {
+                expected_generation: c.status().generation,
+                spec: spec("nop", EngineConfig::Functional),
+            })
+            .expect("terminal Load guarantees released replacement admission");
+        release.send(()).unwrap();
+        next.wait().unwrap();
+        owner.shutdown().unwrap();
+    }
+}
+
+#[test]
+fn terminal_consumption_releases_reply_permit_before_publisher_arc_drops() {
+    for consume in [false, true] {
+        let (mut owner, c, _reader) = WorkerOwner::spawn().unwrap();
+        let mut held = Vec::new();
+        for _ in 0..Limits::REPLIES - 1 {
+            let reply = c.submit(Command::Capabilities).unwrap();
+            reply.wait_ready();
+            held.push(reply);
+        }
+        let (entered, ready) = mpsc::sync_channel(1);
+        let (release, wait) = mpsc::sync_channel(1);
+        c.test_completion_gate(entered, wait);
+        let last = c.submit(Command::Capabilities).unwrap();
+        ready.recv_timeout(WAIT).unwrap();
+        assert_eq!(c.test_replies(), Limits::REPLIES);
+        assert_eq!(c.submit(Command::Capabilities).err(), Some(Error::Busy));
+        if consume {
+            last.wait().unwrap();
+        } else {
+            drop(last);
+        }
+        assert_eq!(c.test_replies(), Limits::REPLIES - 1);
+        let next = c
+            .submit(Command::Capabilities)
+            .expect("consumed reply frees capacity independently of publisher Arc lifetime");
+        release.send(()).unwrap();
+        next.wait().unwrap();
+        for reply in held {
+            reply.wait().unwrap();
+        }
+        c.submit(Command::Capabilities).unwrap().wait().unwrap();
+        assert_eq!(c.test_replies(), 0);
+        owner.shutdown().unwrap();
+    }
+}

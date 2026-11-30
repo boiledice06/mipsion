@@ -46,10 +46,20 @@ impl<T> Completion<T> {
             .expect("one consuming recipient per completion")
     }
 }
-struct Permit(Arc<AtomicUsize>);
+struct Permit {
+    used: Arc<AtomicUsize>,
+    released: AtomicBool,
+}
+impl Permit {
+    fn release(&self) {
+        if !self.released.swap(true, Ordering::AcqRel) {
+            self.used.fetch_sub(1, Ordering::AcqRel);
+        }
+    }
+}
 impl Drop for Permit {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::AcqRel);
+        self.release();
     }
 }
 struct ReplacementPermit(Arc<AtomicBool>);
@@ -80,7 +90,11 @@ impl Ticket {
     }
     /// Consumes this request's sole result; no retry/replay is performed.
     pub fn wait(self) -> Outcome {
-        self.slot.result.take()
+        let outcome = self.slot.result.take();
+        // Consumption ends reply retention even if the publisher's stack frame
+        // still owns an Arc. Do not make admission depend on its scheduling.
+        self.slot._permit.release();
+        outcome
     }
     pub fn is_complete(&self) -> bool {
         lock(&self.slot.result.value).0
@@ -98,22 +112,56 @@ impl Ticket {
         }
     }
 }
+impl Drop for Ticket {
+    fn drop(&mut self) {
+        let mut result = lock(&self.slot.result.value);
+        if result.0 {
+            // Discarded completed replies must also drop nested Inspection
+            // buffers before their admission capacity can be reused.
+            drop(result.1.take());
+            self.slot._permit.release();
+        }
+        // An abandoned pending request keeps its permit through the envelope.
+    }
+}
+#[cfg(test)]
+struct CompletionGate {
+    entered: std::sync::mpsc::SyncSender<()>,
+    release: std::sync::mpsc::Receiver<()>,
+}
 struct Envelope {
     id: u64,
     command: Command,
     slot: Arc<ReplySlot>,
+    #[cfg(test)]
+    completion_gate: Option<CompletionGate>,
     // Last field: release admission only after the command's nested image drops.
     _replacement: Option<ReplacementPermit>,
 }
 impl Envelope {
-    fn complete(&self, outcome: Outcome) {
+    fn release_command(&mut self) {
+        // A terminal result certifies cleanup, not just outcome calculation.
+        // Drop nested payloads before releasing replacement admission.
+        drop(std::mem::replace(&mut self.command, Command::Capabilities));
+        drop(self._replacement.take());
+    }
+    fn publish(&mut self, outcome: Outcome) {
+        self.release_command();
         self.slot.result.set(outcome);
+        #[cfg(test)]
+        if let Some(gate) = self.completion_gate.take() {
+            let _ = gate.entered.send(());
+            let _ = gate.release.recv();
+        }
+    }
+    fn complete(mut self, outcome: Outcome) {
+        self.publish(outcome);
     }
 }
 impl Drop for Envelope {
     fn drop(&mut self) {
         // Includes worker unwinding and caller-abandoned tickets.
-        self.slot.result.set(Err(Error::BackendFailure));
+        self.publish(Err(Error::BackendFailure));
     }
 }
 struct Control {
@@ -141,6 +189,8 @@ struct Ingress {
     metrics: Metrics,
     #[cfg(test)]
     candidate_gate: Option<CandidateGate>,
+    #[cfg(test)]
+    completion_gate: Option<CompletionGate>,
 }
 #[cfg(test)]
 struct CandidateGate {
@@ -193,10 +243,11 @@ impl WorkerOwner {
         }
         let metrics = Metrics {
             command_slots_bytes: queue.capacity() * std::mem::size_of::<Envelope>(),
-            reply_slots_upper_bound_bytes: Limits::REPLIES
-                * (std::mem::size_of::<ReplySlot>()
-                    + 2 * std::mem::size_of::<usize>()
-                    + Limits::PAYLOAD),
+            // One producer can retain its emptied publishing frame after the
+            // consumer releases capacity. It cannot retain another payload.
+            reply_slots_upper_bound_bytes: (Limits::REPLIES + 1)
+                * (std::mem::size_of::<ReplySlot>() + 2 * std::mem::size_of::<usize>())
+                + Limits::REPLIES * Limits::PAYLOAD,
             ordinary_nested_payload_upper_bound_bytes: (Limits::COMMANDS + 2) * Limits::PAYLOAD,
             priority_slots_upper_bound_bytes: 2
                 * (std::mem::size_of::<Control>()
@@ -226,6 +277,8 @@ impl WorkerOwner {
                 metrics,
                 #[cfg(test)]
                 candidate_gate: None,
+                #[cfg(test)]
+                completion_gate: None,
             }),
             changed: Condvar::new(),
             replies: Arc::new(AtomicUsize::new(0)),
@@ -323,13 +376,20 @@ impl Controller {
         let used = self.shared.replies.fetch_add(1, Ordering::AcqRel) + 1;
         let slot = Arc::new(ReplySlot {
             result: Completion::new(),
-            _permit: Permit(self.shared.replies.clone()),
+            _permit: Permit {
+                used: self.shared.replies.clone(),
+                released: AtomicBool::new(false),
+            },
         });
         let generation = command.generation();
+        #[cfg(test)]
+        let completion_gate = g.completion_gate.take();
         g.queue.push_back(Envelope {
             id,
             command,
             slot: slot.clone(),
+            #[cfg(test)]
+            completion_gate,
             _replacement: replacement,
         });
         g.metrics.command_high_water = g.metrics.command_high_water.max(g.queue.len());
@@ -467,6 +527,22 @@ impl Controller {
             release,
             fail,
         });
+    }
+    #[cfg(test)]
+    pub(super) fn test_completion_gate(
+        &self,
+        entered: std::sync::mpsc::SyncSender<()>,
+        release: std::sync::mpsc::Receiver<()>,
+    ) {
+        lock(&self.shared.ingress).completion_gate = Some(CompletionGate { entered, release });
+    }
+    #[cfg(test)]
+    pub(super) fn test_replacement_active(&self) -> bool {
+        self.shared.replacement.load(Ordering::Acquire)
+    }
+    #[cfg(test)]
+    pub(super) fn test_replies(&self) -> usize {
+        self.shared.replies.load(Ordering::Acquire)
     }
     #[cfg(test)]
     pub(super) fn test_set_command_counter(&self, value: u64) {
