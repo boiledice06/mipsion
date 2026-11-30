@@ -49,6 +49,13 @@ test('a retained batch publishes one live prefix and deeply freezes externally s
  const retained=store.snapshot;store.pending('pause',true);assert.equal(store.snapshot.history,retained.history);assert.equal(retained.pending.length,0);
 });
 
+test('snapshot generation catalog is published as one bounded immutable batch',()=>{
+ const store=new StudioStore();store.connect(hello());const seen=[];let previous=store.snapshot.generations;
+ const off=store.subscribe(s=>{if(s.generations!==previous){previous=s.generations;seen.push(s.generations.length);}});
+ const next=snapshot('128','9');next.generations=Array.from({length:128},(_,i)=>generation(String(i+1)));store.applySnapshot(next);off();
+ assert.deepEqual(seen,[128]);assert.equal(store.snapshot.generations.at(-1).generation,'128');assert.ok(Object.isFrozen(store.snapshot.generations[127]));
+});
+
 test('cache capacities, subscribers and error retention remain bounded',()=>{
  const store=new StudioStore({records:2,bytes:2048});store.connect(hello());store.control(subscribed());
  for(let i=1;i<=20;i++)store.message(message({kind:'observations',value:{statusRevision:d(String(i+10)),producerAsOf:status(),historyRevision:d(String(i)),generation:generation(),records:[record(String(i))]}},String(i)));

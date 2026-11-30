@@ -61,20 +61,20 @@ export class StudioStore {
   this.#set({status,statusRevision:revision,live:this.#state.live?.generation===status.generation?this.#state.live:null,
    capabilities:engineChanged?null:this.#state.capabilities,connection:status.state.kind==='closed'?'closed':this.#state.connection});
  }
- #generation(g:GenerationDto):void {
+ #generation(g:GenerationDto,publish=true):void {
   if(g.session!==this.#state.session)return;const old=this.#generations.get(g.generation);
   if(old&&(old.loadedRevision!==g.loadedRevision||BigInt(old.committed)>BigInt(g.committed)||BigInt(old.evictedThrough)>BigInt(g.evictedThrough)))return;
   this.#generations.set(g.generation,frozen(g));
   while(this.#generations.size>128)this.#generations.delete(this.#generations.keys().next().value!);
-  this.#set({generations:[...this.#generations.values()]});
+  if(publish)this.#set({generations:[...this.#generations.values()]});
  }
  applySnapshot(s:Snapshot):void {
   if(s.status.session!==this.#state.session)return;
   this.#status(s.status,BigInt(s.statusRevision));
   if(BigInt(s.statusRevision)===this.#state.statusRevision)this.#set({capabilities:s.capabilities});
   if(BigInt(s.historyRevision)>=this.#state.historyRevision){
-   for(const g of s.generations)this.#generation(g);
-   this.#set({historyRevision:BigInt(s.historyRevision),producerOrder:BigInt(s.producerOrder),committedOrder:BigInt(s.committedOrder),expiredThrough:BigInt(s.expiredThrough)});
+   for(const g of s.generations)this.#generation(g,false);
+   this.#set({generations:[...this.#generations.values()],historyRevision:BigInt(s.historyRevision),producerOrder:BigInt(s.producerOrder),committedOrder:BigInt(s.committedOrder),expiredThrough:BigInt(s.expiredThrough)});
   }
   if(s.historyFault)this.error('History: '+s.historyFault);
  }
