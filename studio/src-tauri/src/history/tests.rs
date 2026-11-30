@@ -663,8 +663,14 @@ fn pause_shutdown_do_not_depend_on_full_queries_or_history_admission() {
     load(&c, false);
     run(&c, 1000);
     entered.recv_timeout(WAIT).unwrap();
-    c.wait_for(WAIT, |s| s.flow == sim::Flow::WaitingForObservation)
-        .unwrap();
+    // Flow may still describe the queue before TransferSlot claimed one item.
+    // The ingestor is held at BeforeCommit: 65 produced proves one pending
+    // observation plus the refilled 64-record queue before issuing Pause.
+    c.wait_for(WAIT, |s| {
+        s.flow == sim::Flow::WaitingForObservation
+            && s.observations == sim::Limits::OBSERVATIONS as u64 + 1
+    })
+    .unwrap();
     let mut leases = Vec::new();
     for _ in 0..4 {
         leases.push(h.range(request(&c, 1, 1)).unwrap());
