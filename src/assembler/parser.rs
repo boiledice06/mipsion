@@ -10,6 +10,8 @@ pub(super) enum Operand<'a> {
 
 pub(super) struct Statement<'a> {
     pub location: SourceLocation,
+    pub end_column: usize,
+    pub line_offset: usize,
     pub name: String,
     pub operands: Vec<(SourceLocation, Operand<'a>)>,
 }
@@ -33,12 +35,15 @@ pub(super) fn parse(source: &str) -> Result<Vec<Line<'_>>, Diagnostic> {
         .unwrap_or(source)
         .lines()
         .enumerate()
-        .map(|(index, line)| parse_line(line, index + 1))
+        .map(|(index, line)| {
+            let offset = line.as_ptr() as usize - source.as_ptr() as usize;
+            parse_line(line, index + 1, offset)
+        })
         .collect()
 }
 
-fn parse_line(line: &str, number: usize) -> Result<Line<'_>, Diagnostic> {
-    let tokens = lex(line, number)?;
+fn parse_line(line: &str, number: usize, line_offset: usize) -> Result<Line<'_>, Diagnostic> {
+    let (tokens, end) = lex(line, number)?;
     let mut remaining = tokens.as_slice();
     let mut labels = Vec::new();
     while let [(location, Token::Atom(name)), (_, Token::Colon), rest @ ..] = remaining {
@@ -77,6 +82,8 @@ fn parse_line(line: &str, number: usize) -> Result<Line<'_>, Diagnostic> {
             }
             Some(Statement {
                 location: *location,
+                end_column: end + 1,
+                line_offset,
                 name: name.to_ascii_lowercase(),
                 operands,
             })

@@ -4,11 +4,16 @@ mod directive;
 mod encoder;
 mod error;
 mod lexer;
+mod metadata;
 mod operand;
 mod parser;
 mod symbol;
 
 pub use error::{Diagnostic, ErrorKind, SourceLocation};
+pub use metadata::{
+    AssemblyWithMetadata, InstructionMapping, InstructionOrigin, MAX_SOURCE_MAP_BYTES, SourceMap,
+    SourceSpan, StatementMapping,
+};
 
 use directive::Directive;
 use operand::Symbols;
@@ -29,6 +34,28 @@ pub struct Assembly {
 /// Assemble with the specified word-aligned base address. The first source
 /// error is returned with a one-based line and UTF-8 byte column.
 pub fn assemble(source: &str, load_address: u32) -> Result<Assembly, Diagnostic> {
+    assemble_internal(source, load_address, None).map(|(assembly, _)| assembly)
+}
+
+/// Assemble and record static source associations from emitted instruction bytes.
+/// Metadata uses a separate 64 MiB allocation budget. Source errors take precedence.
+pub fn assemble_with_metadata(
+    source: &str,
+    load_address: u32,
+) -> Result<AssemblyWithMetadata, Diagnostic> {
+    let (assembly, source_map) =
+        assemble_internal(source, load_address, Some(MAX_SOURCE_MAP_BYTES))?;
+    Ok(AssemblyWithMetadata {
+        assembly,
+        source_map: source_map.expect("metadata requested"),
+    })
+}
+
+fn assemble_internal(
+    source: &str,
+    load_address: u32,
+    metadata_budget: Option<usize>,
+) -> Result<(Assembly, Option<SourceMap>), Diagnostic> {
     let start = SourceLocation { line: 1, column: 1 };
     if load_address & 3 != 0 {
         return Err(start.error(ErrorKind::Misaligned, "load address must be word-aligned"));
@@ -80,6 +107,21 @@ pub fn assemble(source: &str, load_address: u32) -> Result<Assembly, Diagnostic>
     }
 
     let length = (address - base) as usize;
+    let mut collector = metadata_budget.map(|budget| {
+        let counts = entries
+            .iter()
+            .filter(|(_, _, directive)| directive.is_none())
+            .try_fold(
+                (0usize, 0usize),
+                |(words, statements), (_, statement, _)| {
+                    Some((
+                        words.checked_add(encoder::size(statement) as usize / 4)?,
+                        statements.checked_add(1)?,
+                    ))
+                },
+            );
+        metadata::Collector::new(counts, budget)
+    });
     let mut bytes = Vec::new();
     bytes
         .try_reserve_exact(length)
@@ -88,17 +130,27 @@ pub fn assemble(source: &str, load_address: u32) -> Result<Assembly, Diagnostic>
         bytes.resize((address - base) as usize, 0);
         match directive {
             Some(directive) => directive.emit(statement, &symbols, &mut bytes)?,
-            None => encoder::emit(statement, address as u32, &symbols, &mut bytes)?,
+            None => {
+                let offset = bytes.len();
+                encoder::emit(statement, address as u32, &symbols, &mut bytes)?;
+                if let Some(collector) = &mut collector {
+                    collector.record(statement, address, offset, &bytes[offset..]);
+                }
+            }
         }
     }
     bytes.resize(length, 0);
-    Ok(Assembly {
-        bytes,
-        load_address,
-        text_size,
-        data_offset,
-        symbols,
-    })
+    let source_map = collector.map(metadata::Collector::finish).transpose()?;
+    Ok((
+        Assembly {
+            bytes,
+            load_address,
+            text_size,
+            data_offset,
+            symbols,
+        },
+        source_map,
+    ))
 }
 
 #[cfg(test)]

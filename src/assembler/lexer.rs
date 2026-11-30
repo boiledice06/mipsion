@@ -13,9 +13,10 @@ pub(super) enum Token<'a> {
 pub(super) fn lex(
     line: &str,
     line_number: usize,
-) -> Result<Vec<(SourceLocation, Token<'_>)>, Diagnostic> {
+) -> Result<(Vec<(SourceLocation, Token<'_>)>, usize), Diagnostic> {
     let mut input = line.char_indices().peekable();
     let mut tokens = Vec::new();
+    let mut end = 0;
     while let Some((start, ch)) = input.next() {
         let location = SourceLocation {
             line: line_number,
@@ -64,7 +65,8 @@ pub(super) fn lex(
                 Token::Atom(&line[start..end])
             }
         };
+        end = input.peek().map_or(line.len(), |&(offset, _)| offset);
         tokens.push((location, token));
     }
-    Ok(tokens)
+    Ok((tokens, end))
 }

@@ -30,3 +30,14 @@ jobs:
         run: cargo +1.91.0 build --locked --release
       - name: Dependency tree
         run: cargo +1.91.0 tree --locked
+      - name: Independent assembler differential and Release benchmark
+        run: python tools/verify_source_map.py source-map-artifacts
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: source-map-${{ matrix.os }}
+          path: |
+            source-map-artifacts/differential.json
+            source-map-artifacts/benchmark-*.csv
+            source-map-artifacts/fixtures/
+          if-no-files-found: warn
