@@ -42,3 +42,19 @@ The Studio CI workflow launches both Release binaries with the Vite server stopp
 The app allows only bundled origins and Tauri IPC. The inline style permission is for Monaco's runtime-generated CSS. Pixi's CSP-compatible module supplies static replacements for its dynamic code generation. The forced fallback control is a labeled fixture and is recorded separately from actual context unavailability or context loss.
 
 The Linux GTK 3 dependency graph includes the owner-accepted Medium `RUSTSEC-2024-0429` advisory for `glib 0.18.5`. Track reachability and reassess before a public release. See the verified Batch 79 evidence archive and Batch 80 implementation record in the project's Drive documentation.
+# Rust simulation ownership (Batch 82)
+
+The independent backend library provides a single Simulation Worker and Session
+Controller without production IPC or UI integration. See
+[the approved Rust contract](src-tauri/SIMULATION_CONTRACT.md) for precedence,
+generation, backpressure, shutdown and memory-accounting rules.
+
+```sh
+cargo +1.91.0 test --locked --manifest-path src-tauri/Cargo.toml
+cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example worker_benchmark
+python ../tools/measure_worker.py --exe src-tauri/target/release/examples/worker_benchmark worker-artifacts
+```
+
+The benchmark is labeled technical test content. CSV/JSON includes actual
+100,000-cycle workloads, control latency and OS memory observations; none is a
+total-process memory ceiling or a full application benchmark.

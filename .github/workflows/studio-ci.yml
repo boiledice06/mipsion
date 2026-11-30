@@ -54,6 +54,10 @@ jobs:
         run: cargo +1.91.0 clippy --locked --features batch79-probe --all-targets --manifest-path src-tauri/Cargo.toml -- -D warnings
       - name: Studio locked dependency tree
         run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
+      - name: Batch 82 Release worker stress and measurements
+        run: |
+          cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example worker_benchmark
+          python ../tools/measure_worker.py --exe src-tauri/target/release/examples/worker_benchmark worker-artifacts
       - name: Install native Linux driver
         if: runner.os == 'Linux'
         run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
@@ -88,4 +92,5 @@ jobs:
           path: |
             studio/probe-artifacts/
             studio/workbench-artifacts/
+            studio/worker-artifacts/
           if-no-files-found: warn
