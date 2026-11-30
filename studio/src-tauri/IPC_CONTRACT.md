@@ -71,3 +71,7 @@ Native pending bodies는 최대 4 frame+16 reply+4 control의 credit 안에 있�
 이 수치는 총 process memory ceiling이 아니다. Windows의 실제 renderer heap 계측, Rust host RSS 및 logical capacities를 분리한다. WebKit/JSC heap endpoint가 없으면 NOT TESTED다. Linux Xvfb/native WebKit smoke는 물리 GPU 검증이 아니다.
 
 재현: `npm run test:ipc`, Rust1.91.0 locked Debug/Release/fmt/Clippy/tree, `ipc_serialization_benchmark`+`tools/measure_ipc.py`, production `test:typed-ipc`/`test:ipc-performance`, 기존 Workbench/probe CI를 사용한다. 기술 fixture는 tests/examples에만 있고 정상 launch는 실제 Empty session이다. 최종 evidence는 동일 SHA의 Windows/native Ubuntu production CI, offline networking proof, runtime/screenshots/raw CSV/JSON, native lifecycle/heap/capacity 결과를 함께 보존한다. Batch85 이후 UI/Monaco/Timeline/시각화는 구현하지 않는다.
+
+## 승인된 별도 개발 도구 lock · 2026-12-01
+
+소유자는 tauri-driver 직접 버전2.1.0과 Rust1.91.0을 유지하는 도구 전용 lock 갱신을 승인했다. 공식 crate SHA256 `2f2e29bd6900fb718dfdc06f2e7a371d6087c085daaf83709847ef3e6b0c1953`, 별도 lock SHA256 `d54eef9907f45fc4e283aaedcccecc1284a28e684e78d76c50ecf8c11b77e013`을 검사한다. Tokio1.51.6/rustix1.1.6/socket2 0.6.3과 잠금 closure87개로 기존94개 graph의 unsoundness 공지2건을 제거했다. pin-utils0.1.0 unmaintained 공지1건은 도구 한정 기술 부채로 기록한다. 프로젝트 runtime418개 graph/manifest/lock/CSP와 분리한다. 도구2.2.0은 Rust1.92가 필요하여 선택하지 않았다. installer는 source/lock 검증과 설치 provenance만 제공하며 실제 native integration PASS는 별도 양 플랫폼 CI 증거로 확인한다.

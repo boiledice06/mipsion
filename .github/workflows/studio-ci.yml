@@ -66,7 +66,7 @@ jobs:
           python ../tools/measure_worker.py --exe src-tauri/target/release/examples/worker_benchmark worker-artifacts
       - name: Install native Linux driver
         if: runner.os == 'Linux'
-        run: cargo +1.91.0 install tauri-driver --version 2.1.0 --locked
+        run: python ../tools/install_native_driver.py driver-artifacts
       - name: Batch 83 Release history stress and measurements
         run: |
           cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example history_benchmark
@@ -125,4 +125,5 @@ jobs:
             studio/typed-ipc-artifacts/
             studio/ipc-performance-artifacts/
             studio/ipc-serialization-artifacts/
+            studio/driver-artifacts/
           if-no-files-found: warn
