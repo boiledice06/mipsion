@@ -62,12 +62,13 @@ export async function openWebDriver(binary, artifacts) {
     }, 'POST', 65_000);
     const route = '/session/' + session.sessionId;
     let activeHandle=await request(route+'/window');
+    const readyDocument=await until(()=>request(route+'/execute/sync',{script:'return {href:location.href,baseURI:document.baseURI,state:document.readyState,bodyChildren:document.body?.children.length??0};',args:[]}),v=>v?.state==='complete'&&/^(?:tauri:\/\/localhost|https?:\/\/tauri\.localhost)(?:\/|$)/.test(v.href)&&v.bodyChildren>0,20000);
     const escaped=binary.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
     const pids=(await exec('pgrep',['-f','^'+escaped+'( |$)'],{timeout:5000})).stdout.trim().split(/\s+/).map(Number);
     if(pids.length!==1||!Number.isSafeInteger(pids[0]))throw Error('Cannot identify the actual native application PID');
     appPid=pids[0];const alive=()=>{try{process.kill(appPid,0);return true;}catch(error){if(error.code==='ESRCH')return false;throw error;}};
     return {
-      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities,appPid },
+      info: { transport: 'WebKitWebDriver', capabilities: session.capabilities,appPid,readyDocument },
       nativeState(){return {pid:appPid,alive:alive(),proofs:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_LIFECYCLE ')).map(line=>JSON.parse(line.slice(18))),join:log.split(/\r?\n/).filter(line=>line.startsWith('MIPSION_JOIN '))};},
       async heap() {return {status:'NOT TESTED',reason:'WebKitWebDriver has no JSC heap measurement endpoint'};},
       async reconnect() {

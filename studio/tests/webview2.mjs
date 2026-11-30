@@ -34,7 +34,7 @@ async function setClientArea(pid, width, height) {
   ].join('\n');
   const encoded = Buffer.from(command, 'utf16le').toString('base64');
   await exec('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
-    { windowsHide: true, timeout: 12_000 });
+    { windowsHide: true, timeout: 12_000 }).catch(error=>{throw new Error('Native client resize helper: '+JSON.stringify({code:error.code,signal:error.signal,killed:error.killed,stderr:error.stderr,stdout:error.stdout}),{cause:error});});
 }
 
 export async function openWebView2(binary, artifacts, until) {
@@ -121,9 +121,10 @@ export async function openWebView2(binary, artifacts, until) {
 
     await send('Runtime.enable');
     await send('Log.enable');
+    const readyDocument=await until(async()=>{const r=await send('Runtime.evaluate',{expression:'({href:location.href,baseURI:document.baseURI,state:document.readyState,bodyChildren:document.body?.children.length??0})',returnByValue:true});return r.result.value;},v=>v?.state==='complete'&&/^https?:\/\/tauri\.localhost(?:\/|$)/.test(v.href)&&v.bodyChildren>0,20000);
     const version = await send('Browser.getVersion').catch(() => null);
     return {
-      info: { transport: 'WebView2 CDP', url: target.url, version },
+      info: { transport: 'WebView2 CDP', url: target.url, version,readyDocument },
       async heap() {return send('Runtime.getHeapUsage');},
       nativeState() {return {pid:child.pid,exitCode:child.exitCode,signalCode:child.signalCode,proofs:nativeLog.join('').split(/\r?\n/).filter(line=>line.startsWith('MIPSION_LIFECYCLE ')).map(line=>JSON.parse(line.slice(18))),join:nativeLog.join('').split(/\r?\n/).filter(line=>line.startsWith('MIPSION_JOIN '))};},
       async reconnect() {
