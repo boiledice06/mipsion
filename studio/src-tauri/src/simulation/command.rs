@@ -41,6 +41,12 @@ pub enum Command {
         address: u32,
         length: usize,
     },
+    SourceMapping {
+        expected_generation: u64,
+        loaded_revision: u64,
+        address: u32,
+        word: u32,
+    },
     Capabilities,
     #[cfg(test)]
     TestGate {
@@ -80,6 +86,10 @@ impl Command {
                 expected_generation,
                 ..
             }
+            | Self::SourceMapping {
+                expected_generation,
+                ..
+            }
             | Self::Inspect {
                 expected_generation,
                 ..
@@ -92,7 +102,10 @@ impl Command {
         }
     }
     pub(super) fn mutating(&self) -> bool {
-        !matches!(self, Self::Inspect { .. } | Self::Capabilities)
+        !matches!(
+            self,
+            Self::Inspect { .. } | Self::SourceMapping { .. } | Self::Capabilities
+        )
     }
     pub(super) fn validate_payload(&self) -> Result<(), Error> {
         match self {
@@ -142,6 +155,7 @@ pub struct Reply {
     pub status: Status,
     pub capabilities: Option<Capabilities>,
     pub inspection: Option<Inspection>,
+    pub mapping: Option<super::engine::SourceMapping>,
 }
 impl Reply {
     pub(super) fn status(kind: ReplyKind, status: Status) -> Self {
@@ -150,6 +164,7 @@ impl Reply {
             status,
             capabilities: status.engine.map(Capabilities::for_engine),
             inspection: None,
+            mapping: None,
         }
     }
 }

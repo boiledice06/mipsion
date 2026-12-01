@@ -1,4 +1,7 @@
 <script lang="ts">
+  import AssemblyEditor from '../../editor/AssemblyEditor.svelte';
+  import type { AssemblyDocument } from '../../editor/document';
+  import type { ThemeName } from '../../design/generated/tokens';
   import EmptyState from '../../design/components/EmptyState.svelte';
   import Panel from '../../design/components/Panel.svelte';
   import ResizeHandle from '../../design/components/ResizeHandle.svelte';
@@ -9,7 +12,8 @@
   import MetricsCards from '../MetricsCards.svelte';
   import type { DesignFixture } from '../design-fixture';
 
-  let { layout, fixture, widths, setWidth, inspectorOpen, toggleInspector, hasProgram = false }: {
+  let { document, theme, visible, layout, fixture, widths, setWidth, inspectorOpen, toggleInspector, hasProgram = false }: {
+    document: AssemblyDocument; theme: ThemeName; visible: boolean;
     layout: 'wide' | 'standard' | 'compact'; fixture?: DesignFixture;
     widths: { source?: number; standardSource?: number; inspector?: number };
     setWidth: (key: 'source' | 'standardSource' | 'inspector', value: number) => void;
@@ -46,6 +50,9 @@
         <ol class="assembly technical">
           {#each fixture.source as line, i}<li class:sample-selection={i === 3}><code>{line || ' '}</code></li>{/each}
         </ol>
+      {:else if !fixture}
+        <div hidden={view !== 'Source'}><AssemblyEditor {document} {theme} visible={visible && view === 'Source'} /></div>
+        {#if view === 'Disassembly'}<EmptyState title="Disassembly unavailable" detail="Source highlighting requires the actual loaded revision and instruction word." />{/if}
       {:else}
         <EmptyState title={view === 'Source' ? 'No source file' : 'No disassembly'} detail={hasProgram ? 'Source view unavailable' : 'No program loaded'} />
       {/if}

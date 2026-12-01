@@ -10,6 +10,7 @@ case "${1:-probe}" in
   probe) test_kind=probe ;;
   workbench) test_kind=workbench ;;
   typed-ipc) test_kind=typed-ipc ;;
+  native-editor) test_kind=editor ;;
   ipc-performance) test_kind=ipc-performance ;;
   *) echo 'Expected probe, workbench or typed-ipc' >&2; exit 2 ;;
 esac

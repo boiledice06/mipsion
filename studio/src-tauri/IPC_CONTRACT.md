@@ -72,6 +72,24 @@ Native pending bodies는 최대 4 frame+16 reply+4 control의 credit 안에 있�
 
 재현: `npm run test:ipc`, Rust1.91.0 locked Debug/Release/fmt/Clippy/tree, `ipc_serialization_benchmark`+`tools/measure_ipc.py`, production `test:typed-ipc`/`test:ipc-performance`, 기존 Workbench/probe CI를 사용한다. 기술 fixture는 tests/examples에만 있고 정상 launch는 실제 Empty session이다. 최종 evidence는 동일 SHA의 Windows/native Ubuntu production CI, offline networking proof, runtime/screenshots/raw CSV/JSON, native lifecycle/heap/capacity 결과를 함께 보존한다. Batch85 이후 UI/Monaco/Timeline/시각화는 구현하지 않는다.
 
+## Batch85 bounded Source Map query
+
+기존 schemaVersion1 action/output 형태와 credit·delivery·artifact 계약은 보존한다.
+Batch85의 요청에 따라 `sourceMapping { loadedRevision, address, word }` action과
+동명의 output을 추가한다. 기존 클라이언트가 요청하지 않는 추가 variant이며 기존
+메시지의 필드나 의미는 바꾸지 않는다. 고정 크기 Worker read-only command로 전달하고
+ordinary reply slot을 사용한다. 새 queue, 별도 credit, metadata 복사 또는 resource
+상한 변경은 없다. 최대 반환값은 status, source/assembled identity, nullable
+`[startLine,startByteColumn,endLine,endByteColumn]`, expansion index/count다.
+원래 Core SourceMap의 `instruction_matching`과 statement span만 조회한다.
+generation/loaded revision 불일치는 거부하며 word/address 불일치는 null span이다.
+이 조회는 source text 소유권 또는 provenance를 만들어내지 않는다. UI는 별도로
+실제 Load가 확인된 artifact/source와 현재 편집 revision을 대조한다.
+
+query는 Worker machine을 진행시키거나 History를 변경하지 않으며 하나의 inline
+mapping만 반환한다. Core 공개 API·source·zero dependencies, 기존 worker mutation/
+admission/priority/replacement 및 transport accounting을 유지한다.
+
 ## 승인된 별도 개발 도구 lock · 2026-12-01
 
 소유자는 tauri-driver 직접 버전2.1.0과 Rust1.91.0을 유지하는 도구 전용 lock 갱신을 승인했다. 공식 crate SHA256 `2f2e29bd6900fb718dfdc06f2e7a371d6087c085daaf83709847ef3e6b0c1953`, 별도 lock SHA256 `d54eef9907f45fc4e283aaedcccecc1284a28e684e78d76c50ecf8c11b77e013`을 검사한다. Tokio1.51.6/rustix1.1.6/socket2 0.6.3과 잠금 closure87개로 기존94개 graph의 unsoundness 공지2건을 제거했다. pin-utils0.1.0 unmaintained 공지1건은 도구 한정 기술 부채로 기록한다. 프로젝트 runtime418개 graph/manifest/lock/CSP와 분리한다. 도구2.2.0은 Rust1.92가 필요하여 선택하지 않았다. installer는 source/lock 검증과 설치 provenance만 제공하며 실제 native integration PASS는 별도 양 플랫폼 CI 증거로 확인한다.

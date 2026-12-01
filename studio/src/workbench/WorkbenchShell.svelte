@@ -1,5 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { AssemblyDocument } from '../editor/document';
+  const assemblyDocument = new AssemblyDocument(studio);
   import ActivityBar from './ActivityBar.svelte';
   import ExecutionToolbar from './ExecutionToolbar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -39,6 +41,7 @@
     }
     return () => {
       unsubscribe();
+      assemblyDocument.dispose();
       wide.removeEventListener('change', update);
       standard.removeEventListener('change', update);
     };
@@ -63,15 +66,16 @@
   </div>
   <a class="skip-link" href="#workbench-main">Skip to Workbench</a>
   <TitleBar />
-  <ExecutionToolbar {session} />
+  <ExecutionToolbar {session} document={assemblyDocument} />
   <div class="workbench-body">
     <ActivityBar active={page} onselect={select} />
     <main class="workbench-main" id="workbench-main" tabindex="-1" bind:this={content}>
-      {#if page === 'workspace'}
-        <WorkspacePage {layout} {fixture} hasProgram={Boolean(session.status?.engine)} widths={workspaceWidths} {inspectorOpen}
+      <div hidden={page !== 'workspace'} style:display={page === 'workspace' ? 'contents' : 'none'}>
+        <WorkspacePage document={assemblyDocument} theme={preferences.theme} visible={page === 'workspace'} {layout} {fixture} hasProgram={Boolean(session.status?.engine)} widths={workspaceWidths} {inspectorOpen}
           setWidth={(key, value) => { workspaceWidths[key] = value; }}
           toggleInspector={() => { inspectorOpen = !inspectorOpen; }} />
-      {:else if page === 'circuit'}
+      </div>
+      {#if page === 'circuit'}
         <CircuitPage fixture={Boolean(fixture)} />
       {:else if page === 'pipeline'}
         <PipelinePage sample={fixture?.source} />
@@ -79,7 +83,7 @@
         <MachinePage {fixture} hasProgram={Boolean(session.status?.engine)} />
       {:else if page === 'performance'}
         <PerformancePage values={fixture?.metrics} />
-      {:else}
+      {:else if page === 'settings'}
         <SettingsPage {preferences} {change} />
       {/if}
     </main>

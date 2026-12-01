@@ -18,3 +18,6 @@ pub use session::{Capabilities, Flow, Limits, Metrics, State, Status, StopReason
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod editor_tests;

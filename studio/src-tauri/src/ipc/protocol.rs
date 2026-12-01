@@ -61,6 +61,12 @@ pub enum Action {
     Generation {
         generation: Decimal,
     },
+    SourceMapping {
+        #[serde(rename = "loadedRevision")]
+        loaded_revision: Decimal,
+        address: u32,
+        word: u32,
+    },
     CancelAssembly,
     Metrics,
 }
@@ -243,6 +249,16 @@ pub enum Output {
     Generation {
         availability: AvailabilityDto,
         generation: Option<GenerationDto>,
+    },
+    SourceMapping {
+        status: StatusDto,
+        source: Option<Decimal>,
+        assembled: Option<Decimal>,
+        span: Option<[u32; 4]>,
+        #[serde(rename = "expansionIndex")]
+        expansion_index: u32,
+        #[serde(rename = "expansionCount")]
+        expansion_count: u32,
     },
     Cancelled,
     Metrics {

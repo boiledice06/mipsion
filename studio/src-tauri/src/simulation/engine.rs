@@ -71,6 +71,14 @@ pub struct RevisionTags {
     pub assembled: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SourceMapping {
+    pub revisions: RevisionTags,
+    pub span: Option<mipsion::assembler::SourceSpan>,
+    pub expansion_index: u32,
+    pub expansion_count: u32,
+}
+
 pub struct ProgramImage {
     bytes: Vec<u8>,
     base: u32,
@@ -137,6 +145,24 @@ impl ProgramImage {
             metadata,
             revisions,
         })
+    }
+    pub fn source_mapping(&self, address: u32, word: u32) -> SourceMapping {
+        let entry = self
+            .metadata
+            .as_ref()
+            .and_then(|m| m.instruction_matching(address, word));
+        SourceMapping {
+            revisions: self.revisions,
+            span: entry.and_then(|i| {
+                self.metadata
+                    .as_ref()?
+                    .statements()
+                    .get(i.statement_id())
+                    .map(|s| s.source())
+            }),
+            expansion_index: entry.map_or(0, |i| i.expansion_index()),
+            expansion_count: entry.map_or(0, |i| i.expansion_count()),
+        }
     }
     pub fn image_capacity(&self) -> usize {
         self.bytes.capacity()

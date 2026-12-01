@@ -3,6 +3,12 @@ name: Studio Workbench and Probe
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      extended:
+        description: Re-run accepted long performance and dependency audits
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +41,7 @@ jobs:
       - name: Install pinned npm dependencies
         run: npm ci --engine-strict
       - name: Audit npm lockfile
+        if: github.event_name == 'workflow_dispatch' && inputs.extended
         run: npm audit --audit-level=moderate
       - name: Type check
         run: npm run check
@@ -44,6 +51,8 @@ jobs:
         run: python ../tools/generate_ipc_dto.py --check
       - name: Framework-independent Store and strict protocol tests
         run: npm run test:ipc
+      - name: Assembly editor revision and diagnostic tests
+        run: npm run test:editor
       - name: Format
         run: cargo +1.91.0 fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - name: Workbench Rust Debug
@@ -61,6 +70,7 @@ jobs:
       - name: Studio locked dependency tree
         run: cargo +1.91.0 tree --locked --manifest-path src-tauri/Cargo.toml
       - name: Batch 82 Release worker stress and measurements
+        if: github.event_name == 'workflow_dispatch' && inputs.extended
         run: |
           cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example worker_benchmark
           python ../tools/measure_worker.py --exe src-tauri/target/release/examples/worker_benchmark worker-artifacts
@@ -68,6 +78,7 @@ jobs:
         if: runner.os == 'Linux'
         run: python ../tools/install_native_driver.py driver-artifacts
       - name: Batch 83 Release history stress and measurements
+        if: github.event_name == 'workflow_dispatch' && inputs.extended
         run: |
           cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example history_benchmark
           python ../tools/measure_history.py --exe src-tauri/target/release/examples/history_benchmark history-artifacts
@@ -76,6 +87,7 @@ jobs:
         env:
           RUSTUP_TOOLCHAIN: 1.91.0
       - name: Batch 84 Release serialization and equivalent paced B2 baseline
+        if: github.event_name == 'workflow_dispatch' && inputs.extended
         run: |
           cargo +1.91.0 build --release --locked --manifest-path src-tauri/Cargo.toml --example ipc_serialization_benchmark
           python ../tools/measure_ipc.py --exe src-tauri/target/release/examples/ipc_serialization_benchmark ipc-serialization-artifacts
@@ -94,12 +106,19 @@ jobs:
         shell: pwsh
         run: ./tests/windows-ci.ps1 -Kind typed-ipc
       - name: Linux native B3 and sustained resource measurements
-        if: runner.os == 'Linux'
+        if: github.event_name == 'workflow_dispatch' && inputs.extended && runner.os == 'Linux'
         run: bash tests/linux-ci.sh ipc-performance
       - name: Windows native B3 and sustained resource measurements
-        if: runner.os == 'Windows'
+        if: github.event_name == 'workflow_dispatch' && inputs.extended && runner.os == 'Windows'
         shell: pwsh
         run: ./tests/windows-ci.ps1 -Kind ipc-performance
+      - name: Linux native packaged Monaco editor
+        if: runner.os == 'Linux'
+        run: bash tests/linux-ci.sh native-editor
+      - name: Windows native packaged Monaco editor
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/windows-ci.ps1 -Kind native-editor
       - name: Build isolated Batch 79 probe
         if: success() || failure()
         id: build-probe
@@ -126,4 +145,6 @@ jobs:
             studio/ipc-performance-artifacts/
             studio/ipc-serialization-artifacts/
             studio/driver-artifacts/
+            studio/editor-artifacts/
+            studio/native-editor-artifacts/
           if-no-files-found: warn

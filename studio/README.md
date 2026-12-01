@@ -84,3 +84,41 @@ npm run tauri -- build --no-bundle -- --locked
 npm run test:typed-ipc
 npm run test:ipc-performance
 ```
+
+## Batch 85 — Assembly editor
+
+The production Workspace now opens an editable, local Monaco 0.58.0 document.
+The initial source is never assembled, loaded or executed automatically. Use
+Open (bounded UTF-8 `.s`/`.asm`/`.txt`), Assemble, then Load. Load currently uses
+the Functional engine, base/entry 0 and at least 1 MiB memory; Cycle Step remains
+capability gated. Run, Instruction Step, Pause and Reset use the existing SDK.
+
+Source, last successful assembly and loaded source revisions are separate.
+Editing and failed assembly preserve the loaded machine. An unconfirmed Load
+delivery is never replayed; assemble again before a new Load. Recover connection
+uses ordinary resync for a stream gap and native recovery only for fatal transport.
+Recovered native documents explicitly lack source provenance until a new Load.
+
+Workspace stays mounted while hidden so Monaco text, cursor, selection and undo
+survive navigation. Unmount releases its model, editor, owned local workers,
+providers, listeners and Store/document subscriptions. Theme colors derive from
+the accepted canonical tokens. No runtime dependency, remote asset, CSP or
+filesystem permission is added.
+
+The loaded image owns Source Map metadata. A read-only single-instruction query
+matches generation, loaded revision, address and actual instruction word. The
+editor additionally requires its own exact source and artifact provenance before
+decorating source. Edited, foreign or recovered source shows an explicit unavailable
+state. Pseudo expansions retain their shared source span and individual indices.
+Monaco columns convert BOM-stripped UTF-8 positions to UTF-16; imported EOLs are
+represented by the model and any normalization becomes an explicit source edit.
+
+```sh
+npm run test:editor
+npm run test:native-editor # requires packaged binary and native harness env
+```
+
+The Studio CI keeps correctness/build/native Workbench/IPC/probe gates on each
+candidate. Accepted Batch79–84 long performance measurements and unchanged
+dependency audits are reused. Their exact commands remain reproducible through
+manual `workflow_dispatch` with `extended=true`. Batch86 panels are excluded.

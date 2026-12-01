@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": "22.23.5", "npm": "10.9.9" },
+  "engines": {
+    "node": "22.23.5",
+    "npm": "10.9.9"
+  },
   "scripts": {
     "tokens:generate": "node scripts/generate-tokens.mjs",
     "tokens:check": "node scripts/generate-tokens.mjs --check",
@@ -15,7 +18,9 @@
     "test:workbench": "node --test tests/native-workbench.test.mjs",
     "test:ipc": "node scripts/test-ipc.mjs",
     "test:typed-ipc": "node --test tests/native-typed-ipc.test.mjs",
-    "test:ipc-performance": "node --test tests/native-ipc-performance.test.mjs"
+    "test:ipc-performance": "node --test tests/native-ipc-performance.test.mjs",
+    "test:editor": "node scripts/test-editor.mjs",
+    "test:native-editor": "node --test tests/native-editor.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.12.0",

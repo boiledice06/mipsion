@@ -569,6 +569,7 @@ impl Backend {
                     | Action::History { .. }
                     | Action::Bounds
                     | Action::Generation { .. }
+                    | Action::SourceMapping { .. }
                     | Action::Inspect { .. }
                     | Action::Metrics
             );
@@ -651,6 +652,16 @@ impl Backend {
                 Action::SetBreakpoints { addresses } => Ok(Command::SetBreakpoints {
                     expected_generation: generation,
                     addresses,
+                }),
+                Action::SourceMapping {
+                    loaded_revision,
+                    address,
+                    word,
+                } => Ok(Command::SourceMapping {
+                    expected_generation: generation,
+                    loaded_revision: loaded_revision.0,
+                    address,
+                    word,
                 }),
                 Action::Inspect { address, length } => Ok(Command::Inspect {
                     expected_generation: generation,

@@ -827,6 +827,25 @@ impl Actor {
                 .replace(None)
                 .map(|_| Reply::status(ReplyKind::Reset, self.status)),
             Command::Capabilities => Ok(Reply::status(ReplyKind::Capabilities, self.status)),
+            Command::SourceMapping {
+                loaded_revision,
+                address,
+                word,
+                ..
+            } => {
+                if loaded_revision != self.status.loaded_revision {
+                    Err(Error::StaleGeneration)
+                } else {
+                    self.initial
+                        .as_ref()
+                        .ok_or(Error::NoProgram)
+                        .map(|initial| {
+                            let mut reply = Reply::status(ReplyKind::Inspected, self.status);
+                            reply.mapping = Some(initial.program.source_mapping(address, word));
+                            reply
+                        })
+                }
+            }
             Command::Inspect {
                 address, length, ..
             } => self

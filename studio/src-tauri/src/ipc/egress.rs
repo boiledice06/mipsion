@@ -168,6 +168,23 @@ impl Backend {
                 artifact,
             } => match outcome {
                 Ok(reply) => reply.status.wire().and_then(|status| {
+                    if let Some(m) = reply.mapping {
+                        return Ok(Output::SourceMapping {
+                            status,
+                            source: m.revisions.source.map(Decimal),
+                            assembled: m.revisions.assembled.map(Decimal),
+                            span: m.span.map(|s| {
+                                [
+                                    s.start.line as u32,
+                                    s.start.column as u32,
+                                    s.end.line as u32,
+                                    s.end.column as u32,
+                                ]
+                            }),
+                            expansion_index: m.expansion_index,
+                            expansion_count: m.expansion_count,
+                        });
+                    }
                     Ok(Output::Worker {
                         command_id: Decimal(ticket),
                         status: Some(status),

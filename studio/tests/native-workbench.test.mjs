@@ -43,7 +43,7 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
   }
   const geometry = () => execute(`
     const selectors = ['.title-bar', '.execution-toolbar', '.activity-bar', '.status-bar', '.panel'];
-    return Object.fromEntries(selectors.map(selector => [selector, [...document.querySelectorAll(selector)].map(el => {
+    return Object.fromEntries(selectors.map(selector => [selector, [...document.querySelectorAll(selector)].filter(el => el.getClientRects().length).map(el => {
       const {x, y, width, height} = el.getBoundingClientRect();
       return { name: el.getAttribute('aria-label'), x, y, width, height };
     })]));
@@ -53,7 +53,7 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
     const samples = await execute(`
       const textSamples = ['.title-bar h1', '.execution-program strong', '.execution-status .status-indicator',
         '.datapath-cell .panel-header h2', '.datapath-cell .panel-header p',
-        '.source-cell .empty-state > p:first-child', '.status-bar > span:last-child']
+        '.source-cell .caption', '.status-bar > span:last-child']
         .map(selector => {
           const el = document.querySelector(selector);
           if (!el) return null;
@@ -97,6 +97,7 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       throw new Error('Native Workbench did not mount: ' + JSON.stringify(state), { cause: error });
     });
     await execute('return document.fonts.ready.then(() => true);');
+    if (!fixture) await until(() => execute('return document.querySelector(".assembly-editor")?.dataset.worker === "ready" && ![...document.querySelectorAll(".execution-commands button")].find(b => b.textContent.trim() === "Assemble")?.disabled;'), Boolean, 15000);
     if (fixture) await until(() => execute('return Boolean(document.querySelector(".fixture-caption"));'), Boolean);
     await json('native-runtime', {
       system: process.platform, release: os.release(), architecture: process.arch, node: process.version,
@@ -114,9 +115,9 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       if (!fixture) assert.doesNotMatch(await execute('return document.querySelector("main").textContent;'), /DESIGN FIXTURE|0x[0-9A-F]{8}/i);
       assert.deepEqual(await execute(`
         return [...document.querySelectorAll('.execution-commands button')].map(button => [button.textContent.trim(), button.disabled]);
-      `), ['Open', 'Assemble', 'Load', 'Run', 'Pause', 'Cycle Step', 'Instruction Step', 'Reset'].map((name) => [name, true]));
+      `), ['Open', 'Assemble', 'Load', 'Run', 'Pause', 'Cycle Step', 'Instruction Step', 'Reset'].map((name) => [name, !['Open','Assemble'].includes(name)]));
       assert.match(await execute('return document.querySelector(".status-bar").textContent;'), /EMPTY.*No program loaded/);
-      await execute('window.qaShell = document.querySelector(".workbench");');
+      await execute('window.qaShell = document.querySelector(".workbench"); window.qaCanvasCount=document.querySelectorAll("canvas").length;');
       const views = {};
       for (const [index, page] of pages.entries()) {
         await open(index);
@@ -239,7 +240,7 @@ test('Batch 80 production Workbench in a native WebView', { timeout: 240_000 }, 
       }
       assert.deepEqual(await execute(`
         return [document.querySelectorAll('.activity-bar').length, document.querySelectorAll('main').length,
-          document.querySelectorAll('canvas').length, document.getAnimations().length];
+          document.querySelectorAll('canvas').length - window.qaCanvasCount, document.getAnimations().length];
       `), [1, 1, 0, 0]);
     });
 

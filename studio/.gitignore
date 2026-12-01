@@ -12,3 +12,6 @@ typed-ipc-artifacts/
 ipc-performance-artifacts/
 ipc-serialization-artifacts/
 driver-artifacts/
+
+.editor-test/
+editor-artifacts/
